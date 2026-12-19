@@ -306,7 +306,7 @@ public class TermsController {
                         boolean exists = termCourseRepository.existsByTcrtrmidAndTcrcrsid(newTermId, crsid);
                         if (exists) {
                             // Find existing tcrid
-                            tcrid = termCourseRepository.findTcridByCrsidAndTrmid(crsid, newTermId);
+                            tcrid = termCourseRepository.findTcridsByCrsidAndTrmid(crsid, newTermId).get(0);
                             crsidToTcrid.put(crsid, tcrid);
                             TermCourses existingTc = termCourseRepository.findByTcrid(tcrid);
                             crstype = existingTc != null ? existingTc.getCrstype() : course.getCrstype();

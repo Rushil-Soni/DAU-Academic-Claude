@@ -62,6 +62,7 @@
       <!-- FORM -->
       <form th:action="@{/grades/request}" method="post" th:object="${gradeForm}">
         <input type="hidden" name="requestSource" value="REVISE_I_GRADE" />
+        <input type="hidden" name="tcrid" th:value="${tcrid}" />
         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
         <table class="grade-table">
           <thead>
