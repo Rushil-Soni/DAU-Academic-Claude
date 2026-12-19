@@ -1,0 +1,60 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Student Information - Faculty</title>
+    <link rel="stylesheet" th:href="@{/css/base.css}" />
+    <link rel="stylesheet" th:href="@{/css/faculty.css}" />
+    <link rel="stylesheet" th:href="@{/css/student-info.css}" />
+    <!-- student-profile.css: styles for profile-grid, profile-card, details-card used in the Profile tab -->
+    <link rel="stylesheet" th:href="@{/css/student-profile.css}" />
+</head>
+
+<body style="display:flex; flex-direction:column; min-height:100vh;">
+    <div th:replace="~{fragments/header :: header}"></div>
+
+    <!-- <nav class="navbar" th:replace="~{fragments/navbar :: navbar}"></nav> -->
+    <div th:replace="~{fragments/navbar :: faculty-navbar}"></div>
+
+    <div class="container main-content" style="flex:1;">
+        <h2 class="section-title" style="margin-top: 10px;">Student Information Search</h2>
+
+        <div th:if="${errorMessage}" class="error-msg" th:text="${errorMessage}"></div>
+
+        <div class="search-section">
+            <form class="search-form" th:action="@{/faculty/student-info}" method="GET">
+                <select name="searchType" class="search-dropdown">
+                    <option value="studentId" th:selected="${searchType == 'studentId'}">Student ID</option>
+                    <option value="studentName" th:selected="${searchType == 'studentName'}">Student Name</option>
+                </select>
+
+                <input type="text" name="searchQuery" id="studentSearchInput" class="search-input"
+                    placeholder="Search for a student..." required th:value="${searchQuery}"
+                    list="studentSuggestionsList" autocomplete="off">
+
+                <datalist id="studentSuggestionsList">
+                    <option th:each="student : ${studentSuggestions}" th:value="${student.stdinstid}"
+                        th:label="${student.stdinstid + ' - ' + student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname}"
+                        th:attr="data-id=${student.stdinstid}, data-name=${student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname}">
+                    </option>
+                    <option th:each="student : ${studentSuggestions}"
+                        th:value="${student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname}"
+                        th:label="${student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname + ' (' + student.stdinstid + ')'}"
+                        th:attr="data-id=${student.stdinstid}, data-name=${student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname}">
+                    </option>
+                </datalist>
+
+                <button type="submit" class="btn search-btn">Search</button>
+            </form>
+        </div>
+
+        <!-- Reusable Student Details Fragment -->
+        <div th:replace="~{fragments/student-details :: studentDetails}"></div>
+    </div>
+
+    <script th:src="@{/js/student-info.js}"></script>
+
+    <div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+
+</html>

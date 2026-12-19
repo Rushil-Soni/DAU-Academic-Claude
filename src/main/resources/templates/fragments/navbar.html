@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<nav class="navbar" th:fragment="navbar">
+
+    <ul class="nav-left">
+
+        <!-- ================= STUDENT ================= -->
+        <li sec:authorize="hasAuthority('STUDENT')">
+            <a th:href="@{/student/dashboard}">Dashboard</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('STUDENT')">
+            <a th:href="@{/student/profile}">Student Profile</a>
+        </li>
+
+        <!-- Student Dropdown for Graduation Requirements Courses -->
+        <li class="dropdown" sec:authorize="hasAuthority('STUDENT')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Graduation Requirements
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/student/graduation-requirements/current-semester}">
+                        Current Semester
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/student/graduation-requirements/overall-progress}">
+                        Overall Progress
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/student/graduation-requirements/course-conversions}">
+                        Course Conversions
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li sec:authorize="hasAuthority('STUDENT')">
+            <a th:href="@{/student/registration}">Registration</a>
+        </li>
+
+        <!-- Student Dropdown for Add-Drop Courses -->
+        <li class="dropdown" sec:authorize="hasAuthority('STUDENT')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Course Adjustments
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/student/add-drop}">
+                        Add-Drop Course
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/student/drop}">
+                        Drop Course
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li sec:authorize="hasAuthority('STUDENT')">
+            <a th:href="@{/student/result}">Result</a>
+        </li>
+
+        <!-- ================= FACULTY ================= -->
+        <li sec:authorize="hasAuthority('FACULTY')">
+            <a th:href="@{/faculty/dashboard}">Dashboard</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('FACULTY')">
+            <a th:href="@{/faculty/student-info}">Student Info</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('FACULTY')">
+            <a th:href="@{/faculty/past-courses}">Past Courses</a>
+        </li>
+
+        <li class="dropdown" sec:authorize="hasAuthority('FACULTY')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Utilities
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/faculty/change-password}">
+                        Change Password
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="dropdown" sec:authorize="hasAuthority('FACULTY')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Reports
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/faculty/grade-statistics}">
+                        Grade Statistics
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <!-- Temporary Logic for Dean and Registrar -->
+        <!-- Dean Link: Implicit Logic (FACULTY + U) -->
+        <!-- <li sec:authorize="hasAuthority('FACULTY')"
+            th:if="${currentUser != null and currentUser.urole0 == 'FACULTY' and currentUser.utype0 == 'U'}">
+            <a th:href="@{/dean/pending-approvals}">Approve Grade Modifications</a>
+        </li> -->
+        <!-- Registrar Link: Implicit Logic (EMPLOYEE + U) -->
+        <!-- <li sec:authorize="hasAuthority('FACULTY')"
+            th:if="${currentUser != null and currentUser.urole0 == 'EMPLOYEE' and currentUser.utype0 == 'U'}">
+            <a th:href="@{/registrar/pending-approvals}">Finalize Grade Modifications</a>
+        </li> -->
+
+        <!-- ================= ADMIN ================= -->
+        <!-- New Admin Format -->
+
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a th:href="@{/admin/dashboard}">Dashboard</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a th:href="@{/admin/master-maintenance}">Master Maintenance</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Masters
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/programs}">
+                        Programs
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/courses/master-list}">
+                        Courses
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Terms
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/academicyears/add}">
+                        Define Next Acad-Year
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/terms}">
+                        Add New Term
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/term-courses}">
+                        Term Courses
+                    </a>
+                </li>
+
+                <!-- <li class="dropend nested-dropdown">
+                    <a href="@{/admin/terms/add}" class="dropdown-toggle dropdown-item">
+                        Add Next Term
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Define Term Core Courses</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Define Term Elective Courses</a></li>
+                    </ul>
+                </li> -->
+
+                <!-- <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        <s>Remove a Term</s>
+                    </a>
+                </li> -->
+
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Move to Next Acad-Year
+                    </a>
+                </li>
+
+                <!-- <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        <s>Specify Open For</s>
+                    </a>
+                </li> -->
+
+            </ul>
+        </li>
+
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Registration
+            </a>
+            <ul class="dropdown-menu">
+                <li class="dropend nested-dropdown">
+                    <a class="dropdown-toggle dropdown-item" th:href="@{#}">
+                        Open Registration
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{/admin/registrationopen}">Semester Registration</a></li>
+                        <li><a class="dropdown-item" th:href="@{/admin/electiveregistrationopen}">Elective
+                                Registration</a></li>
+                    </ul>
+                </li>
+
+                <!-- <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        <s>Extend Date</s>
+                    </a>
+                </li> -->
+
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/adddropopen}">
+                        Open Add/Drop
+                    </a>
+                </li>
+
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/droponlyopen}">
+                        Open Drop Only
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Result
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/grades/upload}">
+                        Upload Grade
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/grades/revise-i-grade}">
+                        Revise I-Grade
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/grades/modify}">
+                        Modify Grade
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Compute SPI[/CPI]
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Compute Final CPI
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Reports
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Results
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Registrations
+                    </a>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a class="dropdown-toggle dropdown-item" th:href="@{#}">
+                        Students Data
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{/admin/reports/students/individual}">Individual</a></li>
+                        <li><a class="dropdown-item" th:href="@{/admin/reports/students/batch}">Batchwise</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Course Data
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Admin
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Users
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Roles
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Admit New Batch
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Import Faculty
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Import Students
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Security
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <!--===================== Rit ==========================-->
+        <!-- <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Users
+            </a>
+            <ul class="dropdown-menu">
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Faculty Tasks
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Upload Grades</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Revise I-Grade</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Modify Grade</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Add Users and Roles
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Faculty Import List</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Add Student Import List</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Manage Roles</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Result
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Compute Semester SPI
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Result Status
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Compute Final CPI
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Approve Grade Modification
+                    </a>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Student Result
+            </a>
+            <ul class="dropdown-menu">
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Grade Card
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Semester Wise</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Student Wise</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Grade Distribution
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">All Courses</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Term Wise</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Semester Wise</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Grade Status Of a Student
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Earned Credits</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Elective-Type</a></li>
+                    </ul>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Toppers-List
+                    </a>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Backlog
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Batchwise</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Coursewise</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Degree Master
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Edit Graduation Criteria
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Add/Edit Batch Degree Criteria
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Student Degree Criteria
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Degree Criteria Report
+                    </a>
+                </li>
+            </ul>
+        </li> -->
+
+        <!-- ================= Academic ADMIN ================= -->
+        <li class="dropdown" sec:authorize="hasAuthority('Academic ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Programs
+            </a>
+            <ul class="dropdown-menu">
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Course Master Maintenance
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Add/Edit/Delete/View</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Elective Types Maintenance</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Schemes
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Add/Edit/Delete/View</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a class="dropdown-item" th:href="@{#}">
+                        Program Maintenance
+                    </a>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('Academic ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Terms
+            </a>
+            <ul class="dropdown-menu">
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        Move to Next Academic Year
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Add Academic Year</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Update Status Of Students</a></li>
+                    </ul>
+                </li>
+                <li class="dropend nested-dropdown">
+                    <a href="#" class="dropdown-toggle dropdown-item">
+                        For New Term
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" th:href="@{#}">Add Term</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Add Term Electives</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Assign Faculty</a></li>
+                        <li><a class="dropdown-item" th:href="@{#}">Specify Open For</a></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('Academic ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Registrations
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Open Registration
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Close Registration
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Semester Registration
+                    </a>
+                </li>
+            </ul>
+        </li>
+        <li class="dropdown" sec:authorize="hasAuthority('Academic ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Reports
+            </a>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        Approve Grade Modifications
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{#}">
+                        More Reports
+                    </a>
+                </li>
+            </ul>
+        </li>
+    </ul>
+
+    <!-- ================= COMMON (RIGHT SIDE) ================= -->
+    <ul class="nav-right">
+
+        <li sec:authorize="hasAuthority('STUDENT')">
+            <a th:href="@{/student/change-password}">Change Password</a>
+        </li>
+
+        <li sec:authorize="hasAuthority('FACULTY')">
+            <a th:href="@{/faculty/change-password}">Change Password</a>
+        </li>
+
+        <!-- <li sec:authorize="hasAuthority('ADMIN')">
+            <a th:href="@{/admin/change-password}">Change Password</a>
+        </li> -->
+
+        <!-- <li sec:authorize="isAuthenticated()">
+            <a th:href="@{/auth/change-password}">Change Password</a>
+        </li> -->
+
+        <!-- <li sec:authorize="isAuthenticated()">
+            <form th:action="@{/logout}" method="post" style="display:inline;">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <button type="submit" class="logout-btn">Logout</button>
+            </form>
+        </li> -->
+
+        <!-- New -->
+        <li sec:authorize="hasAuthority('ADMIN')">
+            <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown">
+                Utilities
+            </a>
+            <ul class="dropdown-menu">
+                <!-- <ul class="dropdown-menu dropdown-menu-end"> -->
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/change-password}">
+                        Change Password
+                    </a>
+                </li>
+                <li sec:authorize="isAuthenticated()">
+                    <form th:action="@{/logout}" method="post" style="display:inline;">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <button type="submit" class="logout-btn">Logout</button>
+                    </form>
+                </li>
+            </ul>
+        </li>
+
+    </ul>
+
+</nav>
+
+<nav class="sub-header" th:fragment="faculty-navbar">
+    <div class="container actions">
+        <a th:href="@{/faculty/dashboard}" class="nav-btn">Dashboard</a>
+        <a th:href="@{/faculty/past-courses}" class="nav-btn">Past Courses</a>
+        <a th:href="@{/faculty/student-info}" class="nav-btn">Student Info</a>
+        <a th:href="@{/faculty/pending-requests}" class="nav-btn">Grade-Modification Status</a>
+        <div class="nav-dropdown">
+            <span class="nav-btn">
+                Utilities
+                <img th:src="@{/images/menu/tridown.gif}" alt=""
+                    style="margin-left:4px; vertical-align:middle; filter:brightness(0) invert(1);" />
+            </span>
+            <div class="dropdown-content">
+                <a th:href="@{/faculty/change-password}">Change Password</a>
+            </div>
+        </div>
+        <div class="nav-dropdown">
+            <span class="nav-btn">
+                Reports
+                <img th:src="@{/images/menu/tridown.gif}" alt=""
+                    style="margin-left:4px; vertical-align:middle; filter:brightness(0) invert(1);" />
+            </span>
+            <div class="dropdown-content">
+                <a th:href="@{/faculty/grade-statistics}">Grade Statistics</a>
+            </div>
+        </div>
+        <form th:action="@{/logout}" method="post" class="logout-form">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <button type="submit" class="nav-btn logout-btn">Logout</button>
+        </form>
+    </div>
+</nav>
+
+</html>

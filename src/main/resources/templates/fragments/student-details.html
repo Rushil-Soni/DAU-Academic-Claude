@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<!-- Reusable Student Profile & Academic Details Fragment -->
+<div th:fragment="studentDetails" th:if="${student != null}">
+
+    <div class="student-context-bar">
+        <div class="student-profile-card">
+            <div class="student-main">
+                <div class="student-name"
+                    th:text="${student.stdfirstname + ' ' + (student.stdmiddlename != null ? student.stdmiddlename + ' ' : '') + student.stdlastname}">
+                </div>
+                <div class="student-id" th:text="'Student ID: ' + ${student.stdinstid}">
+                </div>
+            </div>
+
+            <div class="student-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Program</span>
+                    <span class="meta-value"
+                        th:text="${student.batch != null and student.batch.programs != null ? student.batch.programs.prgname : 'N/A'}">
+                    </span>
+                </div>
+
+                <div class="meta-item">
+                    <span class="meta-label">Batch</span>
+                    <span class="meta-value" th:text="${student.batch != null ? student.batch.bchname : 'N/A'}">
+                    </span>
+                </div>
+
+                <div class="meta-item">
+                    <span class="meta-label">Current Semester</span>
+                    <span class="meta-value" th:text="${currentSemester != null ? currentSemester : 'N/A'}">
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-menu">
+            <button class="tab-btn active" data-tab="profile">Profile</button>
+            <button class="tab-btn" data-tab="registration">Registration</button>
+            <button class="tab-btn" data-tab="result">Result</button>
+            <button class="tab-btn" data-tab="attendance">Attendance</button>
+        </div>
+    </div>
+
+    <div class="tabs-container">
+        <div class="tab-content-area">
+
+            <!-- Profile Tab -->
+            <!--
+                Profile content mirrored as is from the student-profile.html visible to student
+                All data is derived from the 'student' (Students entity) object already
+                provided by the respective StudentInfoController (faculty) and ReportsController (admin).
+            -->
+            <div id="profile" class="tab-content active-content">
+
+                <h3 class="section-title" style="margin-top: 0;">Student Profile</h3>
+
+                <div class="profile-grid">
+
+                    <!-- Sidebar: photo, name, ID, programme, batch -->
+                    <aside class="profile-sidebar">
+                        <div class="card profile-card">
+
+                            <!-- Student photo; falls back to default avatar when no path is stored -->
+                            <div class="profile-photo">
+                                <img th:src="@{${student.stdphotolocation != null and !#strings.isEmpty(student.stdphotolocation)
+                                                  ? student.stdphotolocation
+                                                  : '/images/students/default-avatar.svg'}}"
+                                    th:alt="${student.stdfirstname + ' ' + student.stdlastname}"
+                                    class="student-photo-img" />
+                            </div>
+
+                            <!--
+                                Full name: concatenates first, optional middle, and last name,
+                                collapsing extra whitespace when the middle name is absent.
+                            -->
+                            <div class="profile-name" th:text="${student.stdfirstname
+                                            + (student.stdmiddlename != null and !#strings.isEmpty(student.stdmiddlename)
+                                               ? ' ' + student.stdmiddlename
+                                               : '')
+                                            + ' ' + student.stdlastname}">
+                                Student Name
+                            </div>
+
+                            <div class="profile-meta">
+                                ID: <span th:text="${student.stdinstid}">--</span>
+                            </div>
+                            <div class="profile-meta">
+                                Program:
+                                <span th:text="${student.batch != null and student.batch.programs != null
+                                                  ? student.batch.programs.prgname
+                                                  : '--'}">--</span>
+                            </div>
+                            <div class="profile-meta">
+                                Batch:
+                                <span th:text="${student.batch != null ? student.batch.bchname : '--'}">--</span>
+                            </div>
+
+                        </div>
+                    </aside>
+
+                    <!-- Main section: personal details and address info -->
+                    <section class="profile-main">
+
+                        <!-- Student Personal Details card -->
+                        <div class="card details-card">
+                            <div class="card-title">Student Personal Details</div>
+                            <div class="details-grid">
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Date of Birth</div>
+                                    <!--
+                                        Format LocalDate using Thymeleaf's #temporals utility.
+                                        Falls back to '--' when the date of birth is not recorded.
+                                    -->
+                                    <div class="detail-value" th:text="${student.stddob != null
+                                                     ? #temporals.format(student.stddob, 'dd - MMM - yyyy')
+                                                     : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Gender</div>
+                                    <div class="detail-value" th:text="${student.stdgender != null and !#strings.isEmpty(student.stdgender)
+                                                     ? student.stdgender : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Qualifying Percentage / CGPA</div>
+                                    <!--
+                                        Display BigDecimal without unnecessary trailing zeros.
+                                        Falls back to '--' when not recorded.
+                                    -->
+                                    <div class="detail-value" th:text="${student.stdplustwo != null
+                                                     ? student.stdplustwo.stripTrailingZeros().toPlainString()
+                                                     : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Qualifying Board</div>
+                                    <div class="detail-value" th:text="${student.stdplustwoboard != null and !#strings.isEmpty(student.stdplustwoboard)
+                                                     ? student.stdplustwoboard : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Qualifying Year</div>
+                                    <div class="detail-value" th:text="${student.stdplustwoyear != null and !#strings.isEmpty(student.stdplustwoyear)
+                                                     ? student.stdplustwoyear : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Height</div>
+                                    <div class="detail-value" th:text="${student.stdheight != null
+                                                     ? student.stdheight.stripTrailingZeros().toPlainString()
+                                                     : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Identification Mark</div>
+                                    <div class="detail-value" th:text="${student.stdidmark != null and !#strings.isEmpty(student.stdidmark)
+                                                     ? student.stdidmark : '--'}">--</div>
+                                </div>
+
+                                <div class="detail-row">
+                                    <div class="detail-label">Blood Group</div>
+                                    <div class="detail-value" th:text="${student.stdbldgrp != null and !#strings.isEmpty(student.stdbldgrp)
+                                                     ? student.stdbldgrp : '--'}">--</div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- Student Address Info card (address data not yet exposed by the entity) -->
+                        <div class="card details-card">
+                            <div class="card-title">Student Address Info</div>
+                            <div class="details-grid">
+                                <div class="detail-row">
+                                    <div class="detail-label">Current Local Address</div>
+                                    <div class="detail-value placeholder">--</div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label">Parent Communication Address</div>
+                                    <div class="detail-value placeholder">--</div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label">Emergency Address</div>
+                                    <div class="detail-value placeholder">--</div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </section>
+                </div>
+
+            </div>
+
+            <!-- Registration Tab -->
+            <div id="registration" class="tab-content">
+                <h3 class="section-title" style="margin-top: 0;">Course Registration History</h3>
+
+                <div th:each="entry : ${recordsBySemester}" class="semester-card">
+                    <div class="semester-header">
+                        <h4 th:text="${entry.key}">Semester Name</h4>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Course Code</th>
+                                <th>Course Title</th>
+                                <th>Course Type</th>
+                                <th>Credits</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="course : ${entry.value}">
+                                <td th:text="${course.courseCode}"></td>
+                                <td th:text="${course.courseTitle}"></td>
+                                <td th:text="${course.courseType != null ? course.courseType : 'Core'}"></td>
+                                <td th:text="${course.credits}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div th:if="${#maps.isEmpty(recordsBySemester)}">
+                    <p>No academic records found for this student.</p>
+                </div>
+            </div>
+
+            <!-- Result Tab -->
+            <div id="result" class="tab-content">
+                <h3 class="section-title" style="margin-top: 0;">Academic Results</h3>
+
+                <div th:each="entry : ${recordsBySemester}" class="semester-card">
+                    <div class="semester-header">
+                        <h4 th:text="${entry.key}">Semester Name</h4>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Course Code</th>
+                                <th>Course Title</th>
+                                <th>Course Type</th>
+                                <th>Credits</th>
+                                <th>Grade</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="course : ${entry.value}">
+                                <td th:text="${course.courseCode}"></td>
+                                <td th:text="${course.courseTitle}"></td>
+                                <td th:text="${course.courseType != null ? course.courseType : 'Core'}"></td>
+                                <td th:text="${course.credits}"></td>
+                                <td style="text-align: center; width: 10%;"
+                                    th:text="${course.grade != null ? course.grade : 'Pending'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="result-summary" th:if="${performanceMap != null and performanceMap[entry.key] != null}">
+                        <strong>SPI: </strong> <span th:text="${performanceMap[entry.key].spi}"></span>
+                        <span style="margin: 0 15px; color: #d1d5db;">|</span>
+                        <strong>CPI: </strong> <span th:text="${performanceMap[entry.key].cpi}"></span>
+                    </div>
+                </div>
+
+                <div th:if="${#maps.isEmpty(recordsBySemester)}">
+                    <p>No academic results found for this student.</p>
+                </div>
+            </div>
+
+            <!-- Attendance Tab -->
+            <div id="attendance" class="tab-content">
+                <h3 class="section-title" style="margin-top: 0;">Attendance Records</h3>
+                <p>Course-wise attendance statistics will appear here.</p>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+</html>

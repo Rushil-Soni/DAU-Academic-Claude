@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Scheme Details</title>
+    <meta charset="UTF-8">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+    <link rel="stylesheet" th:href="@{/css/navdes.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+
+</head>
+
+<body>
+    <!-- HEADER -->
+    <div th:replace="fragments/header :: header"></div>
+
+    <!-- NAVBAR -->
+    <div th:replace="fragments/navbar :: navbar"></div>
+
+    <div class="container main-content">
+
+        <div style="margin-bottom: 15px; font-size: 14px; color: var(--text-muted);">
+            <span th:if="${isEditable}" style="color: #f59e0b; font-weight: 600;">⬤ Edit Mode Active</span>
+            <span th:if="${!isEditable}">⬤ View Mode (Read-Only)</span>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 0;">Scheme Details</h2>
+
+        <!-- <div class="info-container">
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">Scheme ID</span>
+                    <span class="info-value" th:text="${scheme.id}">1</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Program</span>
+                    <span class="info-value" th:text="${programName}">B Tech (ICT)</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Effective From Year</span>
+                    <span class="info-value" th:text="${scheme.effectiveFromYear}">2022</span>
+                </div>
+            </div>
+        </div> -->
+
+        <div class="scheme-summary">
+            Scheme for Program:
+            <strong th:text="${programName}">M Tech (ICT)</strong>
+
+            <span class="summary-separator">•</span>
+
+            <span>
+                Effective from Year:
+                <strong th:text="${scheme.effectiveFromYear}">2022</strong>
+            </span>
+        </div>
+
+
+        <h3 class="section-header">Specializations</h3>
+
+        <div class="degrees-grid">
+            <div class="degree-card" th:each="degree : ${degrees}"
+                th:classappend="${degree.splid == 0} ? ' core-degree-card' : ''">
+                <span class="core-badge" th:if="${degree.splid == 0}">
+                    Main Program
+                </span>
+                <h4 th:text="${degree.splname}">Specialization Name</h4>
+                <p style="font-size: 14px; color: var(--text-muted); margin-bottom:12px; line-height:1.45;"
+                    th:text="${degree.spldesc}">
+                    Description...</p>
+
+                <div class="degree-actions">
+                    <a class="btn-outline-primary" style="text-align: center; text-decoration: none;"
+                        th:href="${isEditable} ? @{/admin/programs/{programId}/edit/schemes/{schemeId}/{splid}/course-types (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})} : @{/admin/programs/{programId}/view/schemes/{schemeId}/{splid}/course-types (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})}">
+                        Course<br>Types
+                    </a>
+                    <a class="btn-outline-primary" style="text-align: center; text-decoration: none;"
+                        th:href="${isEditable} ? @{/admin/programs/{programId}/edit/schemes/{schemeId}/{splid}/scheme-courses (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})} : @{/admin/programs/{programId}/view/schemes/{schemeId}/{splid}/scheme-courses (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})}">
+                        Scheme<br>Courses
+                    </a>
+                    <a class="btn-outline-primary btn-full-width" style="text-decoration: none; text-align: center;"
+                        th:href="${isEditable} ? @{/admin/programs/{programId}/edit/schemes/{schemeId}/{splid}/graduation-requirements (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})} : @{/admin/programs/{programId}/view/schemes/{schemeId}/{splid}/graduation-requirements (programId=${programId}, schemeId=${scheme.id}, splid=${degree.splid})}">
+                        Graduation Requirements
+                    </a>
+                </div>
+            </div>
+
+            <div class="degree-card action-card">
+                <a th:href="@{/admin/programs/{id}/edit/schemes/{schemeId}/add (id=${programId}, schemeId=${scheme.id})}"
+                    class="btn-success" th:classappend="${!isEditable} ? 'disabled-link' : ''"
+                    style="text-decoration: none;">
+                    + Add Specialization
+                </a>
+            </div>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <a class="btn-outline" style="text-decoration: none;"
+                th:href="${isEditable} ? @{/admin/programs/{programId}/edit (programId=${programId})} : @{/admin/programs/{programId}/view (programId=${programId})}">←
+                Back to Schemes Dashboard</a>
+        </div>
+
+    </div>
+</body>
+
+</html>

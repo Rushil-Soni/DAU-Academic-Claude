@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Terms List</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+    <link rel="stylesheet" th:href="@{/css/navdes.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+
+<body>
+    <!-- HEADER -->
+    <div th:replace="~{fragments/header :: header}"></div>
+
+    <!-- NAVBAR -->
+    <div th:replace="~{fragments/navbar :: navbar}"></div>
+
+    <div class="container main-content">
+        <h2 class="section-title">Terms</h2>
+
+        <!-- Success message -->
+        <div th:if="${success}" class="alert-success" id="flashMessage">
+            <span th:text="${success}"></span>
+        </div>
+
+        <div class="table-container">
+            <!-- Top actions -->
+            <div class="top-actions" style="margin-bottom: 20px;">
+                <a th:href="@{/admin/terms/add}" class="btn">
+                    Add New Term
+                </a>
+            </div>
+
+            <!-- One table for each academic year -->
+            <div class="terms-year-group" th:each="entry : ${termsByAcademicYear}">
+                <div class="table-responsive">
+                    <table class="data-table terms-year-table">
+                        <thead>
+                            <tr>
+                                <th colspan="3" class="academic-year-heading" th:text="${entry.key}">
+                                </th>
+                            </tr>
+                            <tr>
+                                <th style="text-align: center; width: 35%;">Term</th>
+                                <th style="text-align: center; width: 32.5%;">Start Date</th>
+                                <th style="text-align: center; width: 32.5%;">End Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="term : ${entry.value}">
+                                <td th:text="${term.trmname}" style="font-weight: 600;"></td>
+                                <td style="text-align: center;" th:text="${term.trmstarts}"></td>
+                                <td style="text-align: center;" th:text="${term.trmends}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script>
+        setTimeout(() => {
+            const alertElement = document.getElementById('flashMessage');
+            if (alertElement) {
+                alertElement.style.display = 'none';
+            }
+        }, 3000);
+    </script>
+</body>
+
+</html>
