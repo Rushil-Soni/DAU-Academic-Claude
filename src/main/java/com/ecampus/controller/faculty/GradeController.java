@@ -1,6 +1,5 @@
 package com.ecampus.controller.faculty;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +50,9 @@ public class GradeController {
     @Autowired
     private TermCoursesRepository termCourseRepository;
 
+    /** Exam type used by all grade screens (the only exam type in use). */
+    private static final Long EXAM_TYPE_ID = 1L;
+
     @GetMapping("/view")
     public String viewGrades(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
@@ -60,13 +62,9 @@ public class GradeController {
 
         Long crsid = tc.getTcrcrsid();
         Long trmid = tc.getTcrtrmid();
-        session.setAttribute("CRSID", crsid);
-        session.setAttribute("TRMID", trmid);
-        session.setAttribute("examTypeId", 1L);
-        session.setAttribute("TCRID", tcrid);
 
         Courses course = tc.getCourse();
-        model.addAttribute("studentGrades", gradeService.getStudentGrades(crsid, trmid, 1L,
+        model.addAttribute("studentGrades", gradeService.getStudentGrades(tcrid, EXAM_TYPE_ID,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I", "NULL")));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
         model.addAttribute("CourseCode", course == null ? "" : course.getCrscode());
@@ -98,36 +96,30 @@ public class GradeController {
             return resolveDashboardRedirect(session);
         }
 
-        Long examTypeId = 1L;
-
-        if (gradeService.gradesAlreadyUploaded(tcrid, examTypeId)) {
+        if (gradeService.gradesAlreadyUploaded(tcrid, EXAM_TYPE_ID)) {
             redirectAttributes.addFlashAttribute("error",
                     "Grades have already been uploaded for this course. Re-upload is not allowed. Please use the grade modification process if changes are required.");
             return resolveDashboardRedirect(session);
         }
 
-        session.setAttribute("TCRID", tcrid);
-        session.setAttribute("CRSID", tc.getTcrcrsid());
-        session.setAttribute("TRMID", tc.getTcrtrmid());
-        session.setAttribute("examTypeId", examTypeId);
-
-        return "redirect:/grades/upload/form";
+        return "redirect:/grades/upload/form?tcrid=" + tcrid;
     }
 
     @GetMapping("/upload/form")
-    public String showUploadForm(ModelMap model,
+    public String showUploadForm(@RequestParam(name = "tcrid", required = false) Long tcrid,
+            ModelMap model,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
-        Long tcrid = currentTcrid(session);
+        Long examTypeId = EXAM_TYPE_ID;
+        TermCourses tc = tcrid == null ? null : termCourseRepository.findById(tcrid).orElse(null);
 
-        if (crsid == null || trmid == null || examTypeId == null || tcrid == null) {
-            redirectAttributes.addFlashAttribute("error", "Session expired or incomplete course context.");
+        if (tc == null) {
+            redirectAttributes.addFlashAttribute("error", "Invalid or missing course context.");
             return resolveDashboardRedirect(session);
         }
+        Long crsid = tc.getTcrcrsid();
+        Long trmid = tc.getTcrtrmid();
 
         if (gradeService.gradesAlreadyUploaded(tcrid, examTypeId)) {
             redirectAttributes.addFlashAttribute("error",
@@ -147,7 +139,8 @@ public class GradeController {
 
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
-        model.addAttribute("FacultyName", resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
+        model.addAttribute("FacultyName", resolveFacultyName(tc));
+        model.addAttribute("tcrid", tcrid);
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
 
@@ -156,14 +149,14 @@ public class GradeController {
 
     @PostMapping("/upload")
     public String saveGrades(@ModelAttribute("gradeForm") StudentGradeDTOWrapper gradeWrapper,
+            @RequestParam(name = "tcrid", required = false) Long tcrid,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
-        Long tcrid = currentTcrid(session);
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
+        Long examTypeId = EXAM_TYPE_ID;
 
-        if (tcrid == null || examTypeId == null) {
-            redirectAttributes.addFlashAttribute("error", "Session expired or incomplete context.");
+        if (tcrid == null) {
+            redirectAttributes.addFlashAttribute("error", "Incomplete course context.");
             return resolveDashboardRedirect(session);
         }
 
@@ -179,7 +172,7 @@ public class GradeController {
 
         if (gradesToProcess.isEmpty()) {
             redirectAttributes.addFlashAttribute("warning", "No grades were entered.");
-            return "redirect:/grades/upload/form";
+            return "redirect:/grades/upload/form?tcrid=" + tcrid;
         }
 
         GradeUploadValidationResult validation = gradeService.validateCsvGrades(gradesToProcess, tcrid);
@@ -187,7 +180,7 @@ public class GradeController {
         if (validation.getValidGrades().isEmpty()) {
             redirectAttributes.addFlashAttribute("error",
                     "No valid registered students were found for grade upload.");
-            return "redirect:/grades/upload/form";
+            return "redirect:/grades/upload/form?tcrid=" + tcrid;
         }
 
         gradeService.saveOrUpdateGrades(validation.getValidGrades(), tcrid, examTypeId);
@@ -201,15 +194,15 @@ public class GradeController {
     @PostMapping("/uploadcsv")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> previewCsv(@RequestParam("file") MultipartFile file,
+            @RequestParam(name = "tcrid", required = false) Long tcrid,
             HttpSession session) throws Exception {
 
         Map<String, Object> response = new HashMap<>();
 
-        Long tcrid = currentTcrid(session);
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
+        Long examTypeId = EXAM_TYPE_ID;
 
-        if (tcrid == null || examTypeId == null) {
-            response.put("message", "Session expired or incomplete course context.");
+        if (tcrid == null) {
+            response.put("message", "Incomplete course context.");
             return ResponseEntity.badRequest().body(response);
         }
 
@@ -238,15 +231,15 @@ public class GradeController {
     @PostMapping("/savecsv")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveCsv(@RequestBody List<StudentGradeDTO> grades,
+            @RequestParam(name = "tcrid", required = false) Long tcrid,
             HttpSession session) {
 
         Map<String, Object> response = new HashMap<>();
 
-        Long tcrid = currentTcrid(session);
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
+        Long examTypeId = EXAM_TYPE_ID;
 
-        if (tcrid == null || examTypeId == null) {
-            response.put("message", "Session expired or incomplete context.");
+        if (tcrid == null) {
+            response.put("message", "Incomplete course context.");
             return ResponseEntity.badRequest().body(response);
         }
 
@@ -286,34 +279,31 @@ public class GradeController {
             return resolveDashboardRedirect(session);
         }
 
-        session.setAttribute("TCRID", tcrid);
-        session.setAttribute("CRSID", tc.getTcrcrsid());
-        session.setAttribute("TRMID", tc.getTcrtrmid());
-        session.setAttribute("examTypeId", 1L);
-
-        return "redirect:/grades/update/form";
+        return "redirect:/grades/update/form?tcrid=" + tcrid;
     }
 
     @GetMapping("/update/form")
-    public String showUpdateForm(ModelMap model, HttpSession session) {
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
-        if (crsid == null || trmid == null || examTypeId == null) {
+    public String showUpdateForm(@RequestParam(name = "tcrid", required = false) Long tcrid,
+            ModelMap model, HttpSession session) {
+        TermCourses tc = tcrid == null ? null : termCourseRepository.findById(tcrid).orElse(null);
+        if (tc == null) {
             return resolveDashboardRedirect(session);
         }
+        Long crsid = tc.getTcrcrsid();
+        Long trmid = tc.getTcrtrmid();
+        Long examTypeId = EXAM_TYPE_ID;
 
-        List<StudentGradeDTO> studentGrades = gradeService.getStudentGrades(crsid, trmid, examTypeId,
+        List<StudentGradeDTO> studentGrades = gradeService.getStudentGrades(tcrid, examTypeId,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F")).stream()
                 .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.toList());
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
         gradeForm.setGradesList(studentGrades);
-        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
-        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
+        model.addAttribute("FacultyName", resolveFacultyName(tc));
+        model.addAttribute("tcrid", tcrid);
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/modify_grade";
@@ -321,14 +311,12 @@ public class GradeController {
 
     @GetMapping("/chart-data")
     @ResponseBody
-    public ResponseEntity<List<StudentGradeDTO>> getChartData(HttpSession session) {
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
-        if (crsid == null || trmid == null || examTypeId == null) {
+    public ResponseEntity<List<StudentGradeDTO>> getChartData(
+            @RequestParam(name = "tcrid", required = false) Long tcrid) {
+        if (tcrid == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(gradeService.getStudentGrades(crsid, trmid, examTypeId,
+        return ResponseEntity.ok(gradeService.getStudentGrades(tcrid, EXAM_TYPE_ID,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F")));
     }
 
@@ -338,22 +326,23 @@ public class GradeController {
     }
 
     @GetMapping("/reviseIGrade/form")
-    public String showReviseForm(ModelMap model, HttpSession session) {
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
-        Long examTypeId = (Long) session.getAttribute("examTypeId");
-        if (crsid == null || trmid == null || examTypeId == null) {
+    public String showReviseForm(@RequestParam(name = "tcrid", required = false) Long tcrid,
+            ModelMap model, HttpSession session) {
+        TermCourses tc = tcrid == null ? null : termCourseRepository.findById(tcrid).orElse(null);
+        if (tc == null) {
             return resolveDashboardRedirect(session);
         }
+        Long crsid = tc.getTcrcrsid();
+        Long trmid = tc.getTcrtrmid();
 
         StudentGradeDTOWrapper gradeForm = new StudentGradeDTOWrapper();
-        gradeForm.setGradesList(gradeService.getStudentGrades(crsid, trmid, examTypeId, List.of("I")).stream()
+        gradeForm.setGradesList(gradeService.getStudentGrades(tcrid, EXAM_TYPE_ID, List.of("I")).stream()
                 .filter(dto -> "I".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.toList()));
-        Long tcrid = currentTcrid(session);
         model.addAttribute("TermName", gradeService.getTermName(trmid));
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
-        model.addAttribute("FacultyName", tcrid == null ? "Not Assigned" : resolveFacultyName(termCourseRepository.findById(tcrid).orElse(null)));
+        model.addAttribute("FacultyName", resolveFacultyName(tc));
+        model.addAttribute("tcrid", tcrid);
         model.addAttribute("grades", gradeService.getAllGrades());
         model.addAttribute("gradeForm", gradeForm);
         return "faculty_v2/revise_IGrade";
@@ -362,27 +351,17 @@ public class GradeController {
     @GetMapping("/approval/status")
     public String viewStatus(@RequestParam(name = "tcrid", required = false) Long tcrid,
             ModelMap model, HttpSession session) {
-        if (tcrid != null) {
-            termCourseRepository.findById(tcrid).ifPresent(tc -> {
-                session.setAttribute("CRSID", tc.getTcrcrsid());
-                session.setAttribute("TRMID", tc.getTcrtrmid());
-            });
-        }
-
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
         Long facultyId = currentUserId(session);
-        if (crsid == null || trmid == null || facultyId == null) {
+        TermCourses tc = tcrid == null ? null : termCourseRepository.findById(tcrid).orElse(null);
+        if (tc == null) {
             return resolveDashboardRedirect(session);
         }
 
-        Long resolvedTcrid = tcrid == null ? termCourseRepository.findTcridByCrsidAndTrmid(crsid, trmid) : tcrid;
-        List<GradeChangeStatusDTO> statuses = resolvedTcrid == null ? new ArrayList<>()
-                : gradeService.getGradeChangeStatuses(facultyId, facultyId.toString(), resolvedTcrid);
+        List<GradeChangeStatusDTO> statuses = gradeService.getGradeChangeStatuses(facultyId, facultyId.toString(), tcrid);
 
         model.addAttribute("statuses", statuses);
-        model.addAttribute("courseName", gradeService.getCourseName(crsid));
-        model.addAttribute("termName", gradeService.getTermName(trmid));
+        model.addAttribute("courseName", gradeService.getCourseName(tc.getTcrcrsid()));
+        model.addAttribute("termName", gradeService.getTermName(tc.getTcrtrmid()));
         model.addAttribute("isDean", false);
         model.addAttribute("isRegistrar", false);
         return "faculty_v2/grade_approval";
@@ -438,29 +417,6 @@ public class GradeController {
         }
         gradeService.processRegistrarAction(gmdid, registrarId, action);
         return "redirect:/grades/approval/registrar";
-    }
-
-    private Long currentTcrid(HttpSession session) {
-        Long tcrid = (Long) session.getAttribute("TCRID");
-
-        if (tcrid != null) {
-            return tcrid;
-        }
-
-        Long crsid = (Long) session.getAttribute("CRSID");
-        Long trmid = (Long) session.getAttribute("TRMID");
-
-        if (crsid == null || trmid == null) {
-            return null;
-        }
-
-        Long resolvedTcrid = termCourseRepository.findTcridByCrsidAndTrmid(crsid, trmid);
-
-        if (resolvedTcrid != null) {
-            session.setAttribute("TCRID", resolvedTcrid);
-        }
-
-        return resolvedTcrid;
     }
 
     private Long currentUserId(HttpSession session) {

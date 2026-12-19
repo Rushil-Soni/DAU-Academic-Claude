@@ -1,0 +1,48 @@
+# Post-implementation notes (Sections project)
+
+Things deliberately **not** done, or to be revisited, with the owner's decisions recorded. Update this file as phases land.
+
+## A. Deferred / declined items from Phase 1
+
+| # | Item | Decision | What remains |
+|---|---|---|---|
+| A1 | **Ownership check on faculty routes** (was 1.3) | Not implemented now. System assumes `tcrfacultyid != null` always holds. | **TO DO LATER:** add a strict `requireOwned(tcrid, uid)` guard to all `/grades/*`, `/faculty/registrations`, `/faculty/uploadCourseFile`. Handle the edge case of an offering with no assigned faculty (today `FacultyDashboardController` only checks ownership when `tcrfacultyid != null`, and `/grades/*` has no check at all, so any logged-in faculty who knows a `tcrid` can open it). Deny when faculty is null or different. |
+| A2 | Course outline file name `<courseCode>.pdf` (`FileServiceImpl`) | Keep as is. One course file per course regardless of sections or instructors. `tcrid` must not appear in file names (not visible to faculty). | Nothing planned. Note: with several sections, the last upload overwrites; accepted. |
+| A3 | `FacultyDashboardController.showCurrentSemesterCourses` hardcodes term 51 (and `past-courses` hardcodes 35) | Keep: application is in testing mode, makes sample data easy to see. | **Owner will fix later:** use `globalConstantsService.getCurrentTermId()`. |
+| A4 | `TermCourseAvailableForRepository.getForAddDrop` hardcodes `tcrtrmid=78` | Keep (testing mode). | **Owner will fix later:** make the term a parameter. |
+| A5 | `SpecifyOpenForService.getSemNoByBchTrm` uses `term=="Autumn"` (reference equality, always false) | Keep for now. | **Owner will fix later:** use `.equals`. |
+| A6 | DEAN / REGISTRAR login redirect (`security.default-success-urls` lacks DEAN/REGISTRAR) | Not touched: being implemented by a different person in a different way. | Do not interfere. |
+| A7 | `CourseController.showTermCourseSelector` returns view `term_courses` | Verify first (see B below). | Template does not exist in this repo (checked on the `sections` branch). Decide whether to create it or remove the route. |
+| A8 | Minimal automated tests (repo has no `src/test`) | Later. | Resolver tests, grade-service tests (two offerings of one course), grade-mod validation tests. |
+
+## B. How to verify whether the `/admin/courses/term` page works
+
+1. In `src/main/resources/templates` search for `term_courses.html` (any subfolder). On the `sections` branch **there is none** (`find src -name "term_courses*"` returns nothing).
+2. Log in as ADMIN and open `/admin/courses/term` (the "Term courses" page of the Courses admin). If it renders, the template lives somewhere outside the repo (deployed copy); if you get a Thymeleaf `TemplateInputException: Error resolving template [term_courses]` (HTTP 500), the page is broken in the repo.
+3. `/admin/courses/term/excel?termId=<id>` does not need the template and should still download `term_courses.xlsx`.
+4. If it is broken: either add `templates/term_courses.html` (a table of term courses with assigned faculty; Phase 3.4 will add Section and Instructor columns) or point the route to an existing page.
+
+## C. Other items to remember (from the audit)
+
+- Ids are app-generated with `MAX(id)+1` (confirmed: no DB defaults/sequences). Collision risk under concurrent requests. New section tables will use sequences; old sites unchanged.
+- `termcoursecredits` is a **base table** (Phase 0.2): every new offering created by "Split by section" or term creation must also get its `termcoursecredits` row, or SPI/CPI will miss the credits.
+- No unique constraint on `termcourses(tcrtrmid, tcrcrsid)` in the DB (Phase 0.1); only PK `tcrid` and FK `tcrtrmid -> terms`. Two offerings of one course in a term are already allowed by the database; app-level duplicate guards (`existsByTcrtrmidAndTcrcrsid`) are the only thing preventing them today.
+- `application.properties` contains a real DB password. Move to environment variables and rotate if ever committed (the repo is currently public on GitHub).
+
+## D. Phase 1 — what changed (for review)
+
+- `GradeService.getStudentGrades / getGradeDistribution / checkIfGradesExist` now take `tcrid` instead of `(crsid, trmid)`.
+- `TermCoursesRepository`: removed `findTcrid` (unused) and the single-result `findTcridByCrsidAndTrmid`; added `findTcridsByCrsidAndTrmid` returning a list. `TermsController` uses `.get(0)` of it exactly where it used the old single result (behaviour unchanged there).
+- `GradeController`: no more `TCRID/CRSID/TRMID/examTypeId` in the HTTP session. `tcrid` comes from the URL (`/grades/update/form?tcrid=…`, `/reviseIGrade/form?tcrid=…`, `/upload/form?tcrid=…`, `/chart-data?tcrid=…`, `/approval/status?tcrid=…`) or a hidden form field; exam type is the constant 1 (the only value used anywhere).
+- Templates `modify_grade`, `revise_IGrade`, `upload_grade` carry a hidden `tcrid`; the CSV upload/save fetch calls append `?tcrid=`.
+- `GradeModRequestController`: reads `tcrid` from the form; retry/redirect URLs carry it.
+- `GradeServiceImpl.createGradeModificationRequest`: rejects students not registered in that `tcrid`, and takes the "present grade" from `egcrstt1` instead of the posted form.
+
+### Manual test checklist for Phase 1 (nothing was compiled or run in the build sandbox)
+1. `./mvnw clean compile` passes.
+2. Faculty dashboard: View / Upload / Modify / Revise I-grade / Approval status open for a course.
+3. Upload grades by form and by CSV for one course; "already uploaded" guard still works.
+4. Modify grade -> request created; status page shows it. Try with two browser tabs on two different courses: each request lands on its own course.
+5. Past courses page and grade statistics page show data.
+6. Admin: `/admin/grades/select` -> upload / modify / revise flows still reach the right course.
+7. (Needs test DB) Create a second `termcourses` row for the same course and term: all pages above still load for each `tcrid` and never throw.

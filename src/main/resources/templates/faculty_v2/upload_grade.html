@@ -162,6 +162,7 @@
       <!-- TAB 1: Manual Entry -->
       <div id="manual" class="tab-content active">
         <form th:action="@{/grades/upload}" method="post" th:object="${gradeForm}">
+          <input type="hidden" name="tcrid" th:value="${tcrid}" />
           <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
           <table class="grade-table">
             <thead>
@@ -313,6 +314,9 @@
   </div>
   <div th:replace="~{fragments/footer :: footer}"></div>
 
+  <script th:inline="javascript">
+    const CURRENT_TCRID = /*[[${tcrid}]]*/ 0;
+  </script>
   <script>
     function switchTab(tabName, buttonElement) {
       document.querySelectorAll(".tab-content").forEach((tab) => {
@@ -510,7 +514,7 @@
         const uploadHeaders = {};
         if (csrfToken && csrfHeader) uploadHeaders[csrfHeader] = csrfToken;
 
-        fetch("/grades/uploadcsv", {
+        fetch("/grades/uploadcsv?tcrid=" + encodeURIComponent(CURRENT_TCRID), {
           method: "POST",
           headers: uploadHeaders,
           body: formData,
@@ -708,7 +712,7 @@
           confirmSaveBtn.disabled = true;
           showAlert("Saving grades... Please wait", "info");
 
-          fetch("/grades/savecsv", {
+          fetch("/grades/savecsv?tcrid=" + encodeURIComponent(CURRENT_TCRID), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

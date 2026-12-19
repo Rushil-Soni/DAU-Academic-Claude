@@ -197,7 +197,7 @@ public class FacultyDashboardController {
         if (tcrid != null) {
             termCoursesRepository.findById(tcrid).ifPresent(tc -> {
                 model.addAttribute("gradeStats",
-                        gradeService.getGradeDistribution(tc.getTcrcrsid(), tc.getTcrtrmid(), 1L));
+                        gradeService.getGradeDistribution(tcrid, 1L));
                 model.addAttribute("selectedTcrid", tcrid);
                 model.addAttribute("courseName", tc.getCourse().getCrsname());
             });
@@ -290,8 +290,7 @@ public class FacultyDashboardController {
         List<Object[]> students = new ArrayList<>();
 
         for (StudentGradeDTO grade : gradeService.getStudentGrades(
-                tc.getTcrcrsid(),
-                tc.getTcrtrmid(),
+                tcrid,
                 1L,
                 List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I", "NULL"))) {
 
