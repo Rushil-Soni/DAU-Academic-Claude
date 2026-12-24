@@ -31,18 +31,22 @@ Things deliberately **not** done, or to be revisited, with the owner's decisions
 
 ## D. Phase 1 — what changed (for review)
 
-- `GradeService.getStudentGrades / getGradeDistribution / checkIfGradesExist` now take `tcrid` instead of `(crsid, trmid)`.
-- `TermCoursesRepository`: removed `findTcrid` (unused) and the single-result `findTcridByCrsidAndTrmid`; added `findTcridsByCrsidAndTrmid` returning a list. `TermsController` uses `.get(0)` of it exactly where it used the old single result (behaviour unchanged there).
-- `GradeController`: no more `TCRID/CRSID/TRMID/examTypeId` in the HTTP session. `tcrid` comes from the URL (`/grades/update/form?tcrid=…`, `/reviseIGrade/form?tcrid=…`, `/upload/form?tcrid=…`, `/chart-data?tcrid=…`, `/approval/status?tcrid=…`) or a hidden form field; exam type is the constant 1 (the only value used anywhere).
-- Templates `modify_grade`, `revise_IGrade`, `upload_grade` carry a hidden `tcrid`; the CSV upload/save fetch calls append `?tcrid=`.
-- `GradeModRequestController`: reads `tcrid` from the form; retry/redirect URLs carry it.
-- `GradeServiceImpl.createGradeModificationRequest`: rejects students not registered in that `tcrid`, and takes the "present grade" from `egcrstt1` instead of the posted form.
+Owner preference: keep the original **session-variable approach** (`CRSID`, `TRMID`, `TCRID`, `examTypeId`) in `GradeController` / `GradeModRequestController`, and do not remove anything that does not hinder Sections. Only the minimum was changed:
+
+- `GradeService.getStudentGrades / getGradeDistribution / checkIfGradesExist` take `tcrid` instead of `(crsid, trmid)`. `GradeController` passes the session/URL `tcrid` (`currentTcrid(session)` or the `tcrid` request parameter).
+- `GradeController.viewStatus` no longer looks the offering up by (course, term); it uses the `tcrid` parameter (and also stores it as `TCRID` in the session) or `currentTcrid(session)`.
+- `GradeController.currentTcrid` keeps its (course, term) fallback but only uses it when exactly one offering exists. Normally `TCRID` is already in the session.
+- `TermCoursesRepository`: removed unused `findTcrid` and the single-result `findTcridByCrsidAndTrmid`; added list-returning `findTcridsByCrsidAndTrmid`. `TermsController` uses the first element, as before.
+- `FacultyDashboardController` passes `tcrid` to the grade service.
+- `GradeServiceImpl.createGradeModificationRequest`: rejects students not registered in that `tcrid`; takes the present grade from `egcrstt1` instead of the posted form.
+- **Known limitation of the session approach (accepted):** the session holds one course context, so a faculty member with two tabs open on two different offerings (e.g. sections A and B of one course) can submit a grade-mod request against the offering of the tab that was opened last. Revisit with the ownership work (A1) if it becomes a problem.
+- Templates `modify_grade`, `revise_IGrade`, `upload_grade` and `GradeModRequestController` are back to their original form.
 
 ### Manual test checklist for Phase 1 (nothing was compiled or run in the build sandbox)
 1. `./mvnw clean compile` passes.
 2. Faculty dashboard: View / Upload / Modify / Revise I-grade / Approval status open for a course.
 3. Upload grades by form and by CSV for one course; "already uploaded" guard still works.
-4. Modify grade -> request created; status page shows it. Try with two browser tabs on two different courses: each request lands on its own course.
+4. Modify grade -> request created; status page shows it.
 5. Past courses page and grade statistics page show data.
 6. Admin: `/admin/grades/select` -> upload / modify / revise flows still reach the right course.
 7. (Needs test DB) Create a second `termcourses` row for the same course and term: all pages above still load for each `tcrid` and never throw.

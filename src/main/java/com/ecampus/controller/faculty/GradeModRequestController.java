@@ -60,7 +60,6 @@ public class GradeModRequestController {
             @ModelAttribute("gradeForm") StudentGradeDTOWrapper gradeWrapper,
             @RequestParam(name = "deanRemark", required = false) String deanRemark,
             @RequestParam(name = "requestSource", required = false, defaultValue = "MODIFY_GRADE") String requestSource,
-            @RequestParam(name = "tcrid", required = false) Long tcrid,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
@@ -68,14 +67,20 @@ public class GradeModRequestController {
         Long uid = currentUser.getUID();
         boolean isAdmin = currentUser.isAdmin();
 
-        // Course context comes from the submitted form (hidden tcrid), never from the session,
-        // so two tabs / two sections of the same course cannot cross over.
-        Long examTypeId = 1L;
+        Long tcrid = (Long) session.getAttribute("TCRID");
+        Long trmid = (Long) session.getAttribute("TRMID");
+        Long crsid = (Long) session.getAttribute("CRSID");
+        Long examTypeId = (Long) session.getAttribute("examTypeId");
 
         String dashboardRedirect = isAdmin ? "redirect:/admin/dashboard" : "redirect:/faculty/dashboard";
-        String retryUrl = ("REVISE_I_GRADE".equalsIgnoreCase(requestSource)
+        String retryUrl = "REVISE_I_GRADE".equalsIgnoreCase(requestSource)
                 ? "redirect:/grades/reviseIGrade/form"
-                : "redirect:/grades/update/form") + "?tcrid=" + tcrid;
+                : "redirect:/grades/update/form";
+
+        if (trmid == null || crsid == null || examTypeId == null) {
+            redirectAttributes.addFlashAttribute("error", "Session expired or incomplete context.");
+            return dashboardRedirect;
+        }
 
         if (tcrid == null) {
             redirectAttributes.addFlashAttribute("error", "Invalid or expired course context.");
@@ -148,7 +153,7 @@ public class GradeModRequestController {
             return retryUrl;
         }
 
-        return "redirect:/grades/approval/status?tcrid=" + tcrid;
+        return "redirect:/grades/approval/status";
     }
 
     /**
