@@ -35,7 +35,9 @@ public interface OfferingResolverRepository extends JpaRepository<TermCourses, L
         WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
           AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections x WHERE x.tcstcrid = tc.tcrid)
           AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections y
-                           WHERE y.tcssecid = :secid AND y.tcscrsid = :crsid AND y.tcstrmid = :trmid)
+                            JOIN ec2.termcourses t2 ON t2.tcrid = y.tcstcrid
+                           WHERE y.tcssecid = :secid AND y.tcscrsid = :crsid AND y.tcstrmid = :trmid
+                             AND t2.tcrrowstate > 0)  -- a soft-deleted section offering must not block the generic fallback
         ORDER BY linked DESC, tcrid
         """, nativeQuery = true)
     List<OfferingCandidate> findCandidatesForSection(@Param("crsid") Long crsid,
