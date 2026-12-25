@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -175,4 +176,17 @@ public interface StudentsRepository extends JpaRepository<Students, Long> {
     @Query(value = "SELECT COUNT(1) > 0 FROM ec2.students WHERE LOWER(stdemail) = LOWER(:stdemail)", nativeQuery = true)
     boolean existsByStdemailIgnoreCase(@Param("stdemail") String stdemail);
 
+
+    // ---- Sections ----
+
+    List<Students> findByStdbchidAndStdsecidAndStdrowstateGreaterThan(Long bchid, Long secid, Long rowstate);
+
+    List<Students> findByStdbchidAndStdsecidIsNullAndStdrowstateGreaterThan(Long bchid, Long rowstate);
+
+    long countByStdsecidAndStdrowstateGreaterThan(Long secid, Long rowstate);
+
+    /** Sets (or clears, with null) a student's section. The DB rejects a section of another batch. */
+    @Modifying
+    @Query(value = "UPDATE ec2.students SET stdsecid = :secid WHERE stdid = :stdid", nativeQuery = true)
+    int updateSection(@Param("stdid") Long stdid, @Param("secid") Long secid);
 }

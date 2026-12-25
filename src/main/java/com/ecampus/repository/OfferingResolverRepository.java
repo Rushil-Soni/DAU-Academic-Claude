@@ -1,0 +1,55 @@
+package com.ecampus.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import com.ecampus.model.TermCourses;
+
+/**
+ * Candidate lookup for {@link com.ecampus.service.OfferingResolver}. Both queries return the offerings
+ * of one course in one term that a student may take, best match first ({@code linked} = 1 when the
+ * offering is explicitly linked to the student's section, 0 when it is a generic offering).
+ */
+@Repository
+public interface OfferingResolverRepository extends JpaRepository<TermCourses, Long> {
+
+    interface OfferingCandidate {
+        Long getTcrid();
+        Integer getLinked();
+    }
+
+    /** Student WITH a section: offerings linked to it, else generic ones if its section has none for this course/term. */
+    @Query(value = """
+        SELECT tc.tcrid AS tcrid, 1 AS linked
+        FROM ec2.termcourses tc
+        WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
+          AND EXISTS (SELECT 1 FROM ec2.termcoursesections x
+                       WHERE x.tcstcrid = tc.tcrid AND x.tcssecid = :secid)
+        UNION ALL
+        SELECT tc.tcrid AS tcrid, 0 AS linked
+        FROM ec2.termcourses tc
+        WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
+          AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections x WHERE x.tcstcrid = tc.tcrid)
+          AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections y
+                           WHERE y.tcssecid = :secid AND y.tcscrsid = :crsid AND y.tcstrmid = :trmid)
+        ORDER BY linked DESC, tcrid
+        """, nativeQuery = true)
+    List<OfferingCandidate> findCandidatesForSection(@Param("crsid") Long crsid,
+                                                     @Param("trmid") Long trmid,
+                                                     @Param("secid") Long secid);
+
+    /** Student WITHOUT a section: generic offerings only. */
+    @Query(value = """
+        SELECT tc.tcrid AS tcrid, 0 AS linked
+        FROM ec2.termcourses tc
+        WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
+          AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections x WHERE x.tcstcrid = tc.tcrid)
+        ORDER BY tc.tcrid
+        """, nativeQuery = true)
+    List<OfferingCandidate> findGenericCandidates(@Param("crsid") Long crsid,
+                                                  @Param("trmid") Long trmid);
+}

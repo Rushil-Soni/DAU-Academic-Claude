@@ -99,7 +99,9 @@ Today `getStudentGrades(crsid, trmid, …)`, `getGradeDistribution(crsid, trmid,
 - [ ] Delete `findTcrid` (no callers) and `findTcridByCrsidAndTrmid`; add `findTcridsByCrsidAndTrmid` returning `List<Long>` for admin screens only.
 - Acceptance: with two `termcourses` rows for the same `(crs, trm)` in a test DB, every faculty grade page loads for its own `tcrid` and never throws.
 
-### 1.2 Stop using session state as the course context — DONE
+### 1.2 Stop using session state as the course context — CANCELLED (owner prefers the session-variable approach)
+**Not done.** `GradeController` keeps `CRSID/TRMID/TCRID/examTypeId` in the session. Known limitation: two tabs on two offerings of one course can cross over. Only the (course, term) -> tcrid lookups that break with several offerings were changed.
+
 `GradeController` stores `TCRID`, `CRSID`, `TRMID`, `examTypeId` in the HTTP session; `GradeModRequestController.submit…` reads them back. A faculty member who teaches sections A and B of the same course (same `crsid`/`trmid`, different `tcrid`) and has two tabs open can submit a grade-mod request against the wrong offering.
 - [ ] Put `tcrid` and `examTypeId` in a hidden form field (or path variable) on every grade form: `view_grade`, `modify_grade`, `revise_IGrade`, `upload_grade`.
 - [ ] `GradeModRequestController`: read `tcrid` from the request, verify ownership (1.3), never from the session.
@@ -129,7 +131,8 @@ Today `getStudentGrades(crsid, trmid, …)`, `getGradeDistribution(crsid, trmid,
 
 ---
 
-## 4. Phase 2 — Schema, entities, repositories
+## 4. Phase 2 — Schema, entities, repositories — IMPLEMENTED (needs owner to run the SQL and compile)
+SQL: `docs/migrations/001_sections.sql` (+ `001_sections_rollback.sql`). Code: `BatchSections`, `TermCourseSections`, `Students.stdsecid`, `BatchSectionsRepository`, `TermCourseSectionsRepository`, `StudentsRepository` (section methods), `OfferingResolverRepository`, `service/OfferingResolver` (switch `sections.enabled`, default false). Not wired into any workflow yet (that starts in Phase 3+).
 
 ### 2.1 DDL (run on a restored copy first)
 ```sql

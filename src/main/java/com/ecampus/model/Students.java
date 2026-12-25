@@ -96,6 +96,10 @@ public class Students {
     @Column(name = "stdbchid", insertable = false, updatable = false)
     private Long stdbchid;
 
+    /** Section of the batch (ec2.batchsections.secid); NULL = not sectioned (legacy batches). */
+    @Column(name = "stdsecid")
+    private Long stdsecid;
+
     @Column(name = "CURRADRID")
     private Long currAdrId;
 
@@ -151,6 +155,8 @@ public class Students {
     public Long getStdid() { return stdid; }
     public void setStdid(Long stdid) { this.stdid = stdid; }
 
+    public Long getStdsecid() { return stdsecid; }
+    public void setStdsecid(Long stdsecid) { this.stdsecid = stdsecid; }
     public Long getStdbchid() { return stdbchid; }
     public void setStdbchid(Long stdbchid) { this.stdbchid = stdbchid; }
 

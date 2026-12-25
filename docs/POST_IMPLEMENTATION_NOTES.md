@@ -50,3 +50,12 @@ Owner preference: keep the original **session-variable approach** (`CRSID`, `TRM
 5. Past courses page and grade statistics page show data.
 6. Admin: `/admin/grades/select` -> upload / modify / revise flows still reach the right course.
 7. (Needs test DB) Create a second `termcourses` row for the same course and term: all pages above still load for each `tcrid` and never throw.
+
+## E. Phase 2 notes
+
+- **Run `docs/migrations/001_sections.sql` BEFORE starting the application.** `Students` now maps `stdsecid`; every query on `Students` selects that column and fails with "column stdsecid does not exist" until the SQL has run.
+- `sections.enabled` is read with a default (`@Value("${sections.enabled:false}")`), so `application.properties` needs no change. Add `sections.enabled=true` only when the resolver is wired in (Phase 5) and tested.
+- `StudentsRepository.updateSection` is a `@Modifying` native update: callers must run inside a `@Transactional` method.
+- The resolver throws `OfferingResolver.AmbiguousOfferingException` when several offerings match equally well (e.g. two generic offerings of one course in one term). Phase 0.3 found none today.
+- If the app connects as a different DB user than the one used in pgAdmin, uncomment the GRANT lines in the migration.
+- `OfferingResolverRepository` is a second repository on the `TermCourses` entity, used only for the resolver queries.
