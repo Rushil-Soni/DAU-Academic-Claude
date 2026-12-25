@@ -8,17 +8,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.ecampus.repository.OfferingResolverRepository;
-import com.ecampus.repository.OfferingResolverRepository.OfferingCandidate;
+import com.ecampus.repository.OfferingResolverRepository.ActiveTermCourse;
 
 /**
  * Single source of truth for "which offering (termcourses row) does this student take for this
  * course in this term".
  *
  * Rules:
- *  1. Candidates are the active offerings of (course, term).
+ *  1. ActiveTermCourses are the active offerings of (course, term).
  *  2. Student in section S: offerings linked to S; if S has none, the generic offerings (no section links).
  *  3. Student with no section: generic offerings only.
- *  4. Several equally good candidates is an error (never silently pick the first).
+ *  4. Several equally good ActiveTermCourses is an error (never silently pick the first).
  *
  * Rollout switch: when {@code sections.enabled} is false (the default if the property is absent) the
  * resolver returns the caller-supplied legacy offering id unchanged, so behaviour is identical to
@@ -55,19 +55,19 @@ public class OfferingResolver {
         if (!sectionsEnabled) {
             return Optional.ofNullable(legacyTcrid);
         }
-        List<OfferingCandidate> candidates = sectionId == null
-                ? repository.findGenericCandidates(crsid, trmid)
-                : repository.findCandidatesForSection(crsid, trmid, sectionId);
-        if (candidates.isEmpty()) {
+        List<ActiveTermCourse> activeTermCourses = sectionId == null
+                ? repository.findGenericActiveTermCourses(crsid, trmid)
+                : repository.findActiveTermCoursesForSection(crsid, trmid, sectionId);
+        if (activeTermCourses.isEmpty()) {
             return Optional.empty();
         }
-        int bestTier = candidates.get(0).getLinked();
-        List<OfferingCandidate> best = candidates.stream()
+        int bestTier = activeTermCourses.get(0).getLinked();
+        List<ActiveTermCourse> best = activeTermCourses.stream()
                 .filter(c -> c.getLinked() == bestTier)
                 .toList();
         if (best.size() > 1) {
             throw new AmbiguousOfferingException("More than one offering matches course " + crsid
-                    + ", term " + trmid + ", section " + sectionId + ": " + best.stream().map(OfferingCandidate::getTcrid).toList());
+                    + ", term " + trmid + ", section " + sectionId + ": " + best.stream().map(ActiveTermCourse::getTcrid).toList());
         }
         return Optional.of(best.get(0).getTcrid());
     }

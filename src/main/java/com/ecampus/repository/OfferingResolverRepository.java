@@ -10,14 +10,14 @@ import org.springframework.stereotype.Repository;
 import com.ecampus.model.TermCourses;
 
 /**
- * Candidate lookup for {@link com.ecampus.service.OfferingResolver}. Both queries return the offerings
+ * Active term course lookup for {@link com.ecampus.service.OfferingResolver}. Both queries return the offerings
  * of one course in one term that a student may take, best match first ({@code linked} = 1 when the
  * offering is explicitly linked to the student's section, 0 when it is a generic offering).
  */
 @Repository
 public interface OfferingResolverRepository extends JpaRepository<TermCourses, Long> {
 
-    interface OfferingCandidate {
+    interface ActiveTermCourse {
         Long getTcrid();
         Integer getLinked();
     }
@@ -40,7 +40,7 @@ public interface OfferingResolverRepository extends JpaRepository<TermCourses, L
                              AND t2.tcrrowstate > 0)  -- a soft-deleted section offering must not block the generic fallback
         ORDER BY linked DESC, tcrid
         """, nativeQuery = true)
-    List<OfferingCandidate> findCandidatesForSection(@Param("crsid") Long crsid,
+    List<ActiveTermCourse> findActiveTermCoursesForSection(@Param("crsid") Long crsid,
                                                      @Param("trmid") Long trmid,
                                                      @Param("secid") Long secid);
 
@@ -52,6 +52,6 @@ public interface OfferingResolverRepository extends JpaRepository<TermCourses, L
           AND NOT EXISTS (SELECT 1 FROM ec2.termcoursesections x WHERE x.tcstcrid = tc.tcrid)
         ORDER BY tc.tcrid
         """, nativeQuery = true)
-    List<OfferingCandidate> findGenericCandidates(@Param("crsid") Long crsid,
+    List<ActiveTermCourse> findGenericActiveTermCourses(@Param("crsid") Long crsid,
                                                   @Param("trmid") Long trmid);
 }

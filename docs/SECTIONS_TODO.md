@@ -191,9 +191,9 @@ CREATE SEQUENCE ec2.termcoursesections_seq OWNED BY ec2.termcoursesections.tcsid
 
 ### 2.3 The one resolver (single source of truth)
 Create `service/OfferingResolver` and a matching repository query. Rules:
-1. Candidates = active `termcourses` for `(crsid, trmid)`.
-2. If the student has a section `S`: a candidate qualifies if it is **linked to S**, or it is **generic** and no candidate for this course/term is linked to S.
-3. If `stdsecid IS NULL`: only generic candidates qualify.
+1. ActiveTermCourses = active `termcourses` for `(crsid, trmid)`.
+2. If the student has a section `S`: an active term course qualifies if it is **linked to S**, or it is **generic** and no active term course for this course/term is linked to S.
+3. If `stdsecid IS NULL`: only generic active term courses qualify.
 4. Prefer the section-linked offering; if still ambiguous, fail loudly (never `.get(0)` silently).
 ```sql
 SELECT tc.tcrid, 1 AS linked           -- offerings linked to the student's section
@@ -209,11 +209,11 @@ WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
                     JOIN ec2.termcourses t2 ON t2.tcrid = y.tcstcrid
                    WHERE y.tcssecid = :secid AND y.tcscrsid = :crsid AND y.tcstrmid = :trmid
                      AND t2.tcrrowstate > 0)
-ORDER BY linked DESC, tcrid;            -- NO LIMIT: all candidates are returned
+ORDER BY linked DESC, tcrid;            -- NO LIMIT: all matching ActiveTermCourses are returned
 ```
 The application (`OfferingResolver`) takes the best `linked` tier and **throws `AmbiguousOfferingException` if that tier holds more than one offering**; it never picks the lowest id silently. Students without a section use a separate query that returns generic offerings only. Implemented in Phase 2.
 - [ ] Wrap it in a `sections.enabled` property: when false, the resolver returns the legacy `scrtcrid`. This is the rollout switch and the rollback.
-- Acceptance tests (unit + DB): sectioned student → own offering; unsectioned student → generic only; section with no specific offering → generic; two equally good candidates → `AmbiguousOfferingException` (never a silent pick); a soft-deleted section offering does not block the generic fallback; no candidate → empty (not an exception).
+- Acceptance tests (unit + DB): sectioned student → own offering; unsectioned student → generic only; section with no specific offering → generic; two equally good ActiveTermCourses → `AmbiguousOfferingException` (never a silent pick); a soft-deleted section offering does not block the generic fallback; no candidate → empty (not an exception).
 
 ---
 
