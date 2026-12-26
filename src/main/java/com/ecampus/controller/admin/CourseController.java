@@ -30,6 +30,7 @@ import com.ecampus.model.TermCourses;
 import com.ecampus.repository.AcademicYearsRepository;
 import com.ecampus.repository.CoursesRepository;
 import com.ecampus.repository.TermCoursesRepository;
+import com.ecampus.service.TermCourseSectionService;
 import com.ecampus.repository.TermsRepository;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -50,6 +51,9 @@ public class CourseController {
 
     @Autowired
     private TermCoursesRepository termCoursesRepository;
+
+    @Autowired
+    private TermCourseSectionService termCourseSectionService;
 
     @Autowired
     private TermsRepository termsRepository;
@@ -223,6 +227,7 @@ public class CourseController {
             List<TermCourses> termCourses = termCoursesRepository
                     .findByTerm_AcademicYear_AyridAndTerm_Trmid(academicYearId, termId);
             model.addAttribute("termCourses", termCourses);
+            model.addAttribute("sectionLabels", termCourseSectionService.getSectionLabels(termId));
 
             // optional: control checkboxes based on session userId
             Long userId = (Long) session.getAttribute("userid");
@@ -260,7 +265,9 @@ public class CourseController {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Term Courses");
             Row header = sheet.createRow(0);
-            String[] headers = { "Sr No.", "Course Name", "Course Credit", "Course Type", "Assigned Faculty" };
+            Map<Long, String> sectionLabels = termCourseSectionService.getSectionLabels(termId);
+            String[] headers = { "Sr No.", "Course Name", "Course Credit", "Course Type", "Assigned Faculty",
+                    "Faculty Email", "Check", "Section(s)" };
             for (int i = 0; i < headers.length; i++) {
                 header.createCell(i).setCellValue(headers[i]);
             }
@@ -282,6 +289,7 @@ public class CourseController {
 
                 // If you want to include a "Check" column only conditionally, you can add:
                 row.createCell(col++).setCellValue("✓");
+                row.createCell(col++).setCellValue(sectionLabels.getOrDefault(tc.getTcrid(), "All"));
             }
 
             for (int i = 0; i < headers.length; i++) {

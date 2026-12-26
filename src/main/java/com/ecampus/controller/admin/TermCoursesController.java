@@ -44,6 +44,7 @@ public class TermCoursesController {
     @GetMapping
     public String listTermCourses(Model model) {
         List<Object[]> rows = termCourseRepository.getAllTermCoursesDetailsRaw();
+        Map<Long, String> sectionLabels = termCourseSectionService.getAllSectionLabels();
 
         List<TermCoursesViewDTO> termcourses = rows.stream()
                 .map(r -> new TermCoursesViewDTO(
@@ -52,7 +53,8 @@ public class TermCoursesController {
                         (String) r[2],
                         (String) r[3],
                         (String) r[4],
-                        (String) r[5]
+                        (String) r[5],
+                        sectionLabels.getOrDefault(((Number) r[6]).longValue(), "")
                 )).toList();
 
         Map<String, Map<String, List<TermCoursesViewDTO>>> coursesByAcademicYearThenTerm =

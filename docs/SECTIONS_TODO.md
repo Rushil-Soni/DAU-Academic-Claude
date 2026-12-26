@@ -248,8 +248,8 @@ Sections are created and assigned here. Two UIs manage batches today: the legacy
 
 ---
 
-## 6. Phase 4 — termCourses (admin side of offerings) — PARTLY IMPLEMENTED
-Done: section labels on the edit page, `/admin/term-courses/sections` page (create section offering with its own instructor, link/unlink sections, delete unused section offering), `TermCourseSectionService`, pull-electives skips section-linked electives. Still to do in Phase 4: `termcoursecredits` row for each new offering (waiting for the owner's DB check, see POST_IMPLEMENTATION_NOTES G), term-courses listing page and `/admin/courses/term` columns, optional "per-section offerings" checkbox in term creation (D7 default: no).
+## 6. Phase 4 — termCourses (admin side of offerings) — IMPLEMENTED (compile and test)
+Done: section labels on the edit page, the term-courses list, `/admin/courses/term` and its Excel (3.4); `/admin/term-courses/sections` page (create section offering with its own instructor, link/unlink sections, delete unused section offering); `termcoursecredits` row copied for each new offering; pull-electives skips section-linked electives. Not done (by design, D7): automatic per-section offerings in term creation (`TermsController.add`), "Merge" is the Delete offering action.
 
 ### 4.1 `TermCoursesController`
 - [ ] **Listing** (`getAllTermCoursesDetailsRaw`, `TermCoursesViewDTO`): add section(s) and instructor so two offerings of one course are distinguishable.

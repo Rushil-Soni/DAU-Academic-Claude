@@ -6,5 +6,6 @@ public record TermCoursesViewDTO(
         String crscode,
         String crsname,
         String crstype,
-        String credithours
+        String credithours,
+        String sections
 ) {}

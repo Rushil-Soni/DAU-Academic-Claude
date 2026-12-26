@@ -3,6 +3,7 @@ package com.ecampus.repository;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -42,4 +43,41 @@ public interface TermCourseSectionsRepository extends JpaRepository<TermCourseSe
 
     @Query(value = "SELECT COUNT(*) FROM ec2.semestercourses WHERE scrtcrid = :tcrid", nativeQuery = true)
     long countSemesterCoursePointers(@Param("tcrid") Long tcrid);
+
+    // ---- termcoursecredits (a plain table: nothing creates its rows automatically) ----
+
+    /** Copies the credit row of one offering to another. Returns the number of rows inserted (0 = source has none). */
+    @Modifying
+    @Query(value = """
+        INSERT INTO ec2.termcoursecredits
+          (tccid, tcctcrid, tcclectures, tcctutorials, tccpracticals, tcccreditpoints, tccmarks,
+           tcccreatedby, tcccreatedat, tccrowstate)
+        SELECT (SELECT COALESCE(MAX(x.tccid), 0) + 1 FROM ec2.termcoursecredits x), :dst,
+               s.tcclectures, s.tcctutorials, s.tccpracticals, s.tcccreditpoints, s.tccmarks,
+               :adminId, CURRENT_TIMESTAMP, 1
+        FROM ec2.termcoursecredits s
+        WHERE s.tcctcrid = :src AND s.tccrowstate > 0
+        ORDER BY s.tccid
+        LIMIT 1
+        """, nativeQuery = true)
+    int copyCredits(@Param("src") Long src, @Param("dst") Long dst, @Param("adminId") Long adminId);
+
+    /** Fallback when the source offering has no credit row: build it from the course catalogue entry. */
+    @Modifying
+    @Query(value = """
+        INSERT INTO ec2.termcoursecredits
+          (tccid, tcctcrid, tcclectures, tcctutorials, tccpracticals, tcccreditpoints, tccmarks,
+           tcccreatedby, tcccreatedat, tccrowstate)
+        SELECT (SELECT COALESCE(MAX(x.tccid), 0) + 1 FROM ec2.termcoursecredits x), :dst,
+               c.crslectures, c.crstutorials, c.crspracticals, c.crscreditpoints, :marks,
+               :adminId, CURRENT_TIMESTAMP, 1
+        FROM ec2.courses c
+        WHERE c.crsid = :crsid
+        """, nativeQuery = true)
+    int insertCreditsFromCourse(@Param("dst") Long dst, @Param("crsid") Long crsid,
+                                @Param("marks") Long marks, @Param("adminId") Long adminId);
+
+    @Modifying
+    @Query(value = "DELETE FROM ec2.termcoursecredits WHERE tcctcrid = :tcrid", nativeQuery = true)
+    int deleteCredits(@Param("tcrid") Long tcrid);
 }

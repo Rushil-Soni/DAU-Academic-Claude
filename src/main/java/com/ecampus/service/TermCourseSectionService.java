@@ -65,6 +65,17 @@ public class TermCourseSectionService {
         return labels;
     }
 
+    /** tcrid -> section label for every offering of every term that has section links. */
+    public Map<Long, String> getAllSectionLabels() {
+        Map<Long, List<TermCourseSections>> byOffering = linksRepository.findAll().stream()
+                .collect(Collectors.groupingBy(TermCourseSections::getTcstcrid));
+        Map<Long, String> labels = new HashMap<>();
+        for (Map.Entry<Long, List<TermCourseSections>> e : byOffering.entrySet()) {
+            labels.put(e.getKey(), labelFor(e.getValue().stream().map(TermCourseSections::getTcssecid).toList()));
+        }
+        return labels;
+    }
+
     /** All offerings of the same course and term as the given one, including itself. */
     public List<OfferingRow> getOfferingsOfSameCourse(TermCourses offering) {
         List<OfferingRow> rows = new ArrayList<>();
@@ -128,6 +139,12 @@ public class TermCourseSectionService {
         copy.setTcrcreatedat(LocalDateTime.now());
         termCoursesRepository.saveAndFlush(copy);
 
+        // termcoursecredits is a plain table: every offering needs its own credit row (SPI/CPI join on it)
+        Long creator = adminId != null ? adminId : 0L;
+        if (linksRepository.copyCredits(source.getTcrid(), copy.getTcrid(), creator) == 0) {
+            linksRepository.insertCreditsFromCourse(copy.getTcrid(), copy.getTcrcrsid(), copy.getTcrmarks(), creator);
+        }
+
         for (BatchSections s : sections) {
             linksRepository.save(link(copy, s.getSecid()));
         }
@@ -175,6 +192,7 @@ public class TermCourseSectionService {
             throw new IllegalStateException("This offering is still referenced by an elective availability or semester course row.");
         }
         linksRepository.deleteByTcstcrid(tcrid);
+        linksRepository.deleteCredits(tcrid);
         termCoursesRepository.deleteByTcrid(tcrid);
     }
 
