@@ -100,6 +100,11 @@ public class Students {
     @Column(name = "stdsecid")
     private Long stdsecid;
 
+    /** Read-only view of the section (for display); stdsecid is the writable column. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stdsecid", insertable = false, updatable = false)
+    private BatchSections section;
+
     @Column(name = "CURRADRID")
     private Long currAdrId;
 
@@ -155,6 +160,7 @@ public class Students {
     public Long getStdid() { return stdid; }
     public void setStdid(Long stdid) { this.stdid = stdid; }
 
+    public BatchSections getSection() { return section; }
     public Long getStdsecid() { return stdsecid; }
     public void setStdsecid(Long stdsecid) { this.stdsecid = stdsecid; }
     public Long getStdbchid() { return stdbchid; }

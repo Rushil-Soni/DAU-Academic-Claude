@@ -28,6 +28,11 @@
                     </span>
                 </div>
 
+                <div class="meta-item" th:if="${student.section != null}">
+                    <span class="meta-label">Section</span>
+                    <span class="meta-value" th:text="${student.section.secname}"></span>
+                </div>
+
                 <div class="meta-item">
                     <span class="meta-label">Current Semester</span>
                     <span class="meta-value" th:text="${currentSemester != null ? currentSemester : 'N/A'}">
@@ -96,6 +101,10 @@
                             <div class="profile-meta">
                                 Batch:
                                 <span th:text="${student.batch != null ? student.batch.bchname : '--'}">--</span>
+                            </div>
+                            <div class="profile-meta" th:if="${student.section != null}">
+                                Section:
+                                <span th:text="${student.section.secname}">--</span>
                             </div>
 
                         </div>

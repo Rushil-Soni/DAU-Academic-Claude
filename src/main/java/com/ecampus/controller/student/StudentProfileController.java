@@ -166,6 +166,7 @@ public class StudentProfileController {
         model.addAttribute("studentInstId", student.getStdinstid());
         model.addAttribute("programmeName", program != null ? program.getPrgname() : "Programme");
         model.addAttribute("batchName", batch != null ? batch.getBchname() : "");
+        model.addAttribute("sectionName", student.getSection() != null ? student.getSection().getSecname() : "");
         model.addAttribute("studentPhotoPath", studentPhotoPath);
 
         model.addAttribute("dobValue", student.getStddob() != null ? DOB_FORMAT.format(student.getStddob()) : "--");

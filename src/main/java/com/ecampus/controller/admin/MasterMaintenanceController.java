@@ -35,6 +35,7 @@ import com.ecampus.repository.ProgramsRepository;
 import com.ecampus.repository.SchemeDetailsRepository;
 import com.ecampus.repository.SchemeRepository;
 import com.ecampus.repository.UserRepository;
+import com.ecampus.service.BatchSectionService;
 import com.ecampus.service.MasterMaintenanceService;
 
 @Controller
@@ -43,6 +44,9 @@ public class MasterMaintenanceController {
 
     @Autowired
     private MasterMaintenanceService masterMaintenanceService;
+
+    @Autowired
+    private BatchSectionService batchSectionService;
 
     @Autowired
     private ProgramsRepository programsRepository;
@@ -119,6 +123,11 @@ public class MasterMaintenanceController {
     @GetMapping("/batches")
     public String listBatches(@RequestParam(value = "search", required = false) String search, Model model) {
         List<BatchMasterViewDTO> batches = masterMaintenanceService.getBatchesList(search);
+        Map<Long, Long> sectionCounts = new HashMap<>();
+        for (BatchMasterViewDTO b : batches) {
+            sectionCounts.put(b.bchid(), batchSectionService.countActiveSections(b.bchid()));
+        }
+        model.addAttribute("sectionCounts", sectionCounts);
         model.addAttribute("batches", batches);
         model.addAttribute("search", search);
         return "admin/mm_batches_list";
@@ -159,7 +168,123 @@ public class MasterMaintenanceController {
         List<Students> students = masterMaintenanceService.getStudentsInBatch(id);
         model.addAttribute("batch", batch);
         model.addAttribute("students", students);
+        model.addAttribute("sections", batchSectionService.getSectionSummaries(id));
+        model.addAttribute("sectionNames", batchSectionService.getSectionNames(id));
+        model.addAttribute("unassignedCount", batchSectionService.countUnassigned(id));
         return "admin/mm_batch_detail";
+    }
+
+    // ---- Sections of a batch ----
+
+    @PostMapping("/batches/{id}/sections/add")
+    public String addSection(@PathVariable("id") Long id,
+                             @RequestParam("secname") String secname,
+                             @RequestParam(value = "seccapacity", required = false) Integer seccapacity,
+                             Authentication authentication,
+                             RedirectAttributes redirectAttributes) {
+        try {
+            String warning = batchSectionService.createSection(id, secname, seccapacity, getAdminId(authentication));
+            redirectAttributes.addFlashAttribute("success", "Section " + secname.trim().toUpperCase() + " saved.");
+            if (warning != null) {
+                redirectAttributes.addFlashAttribute("warning", warning);
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/{secid}/edit")
+    public String editSection(@PathVariable("id") Long id,
+                              @PathVariable("secid") Long secid,
+                              @RequestParam("secname") String secname,
+                              @RequestParam(value = "seccapacity", required = false) Integer seccapacity,
+                              Authentication authentication,
+                              RedirectAttributes redirectAttributes) {
+        try {
+            String warning = batchSectionService.updateSection(id, secid, secname, seccapacity, getAdminId(authentication));
+            redirectAttributes.addFlashAttribute("success", "Section updated.");
+            if (warning != null) {
+                redirectAttributes.addFlashAttribute("warning", warning);
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/{secid}/delete")
+    public String deleteSection(@PathVariable("id") Long id,
+                                @PathVariable("secid") Long secid,
+                                Authentication authentication,
+                                RedirectAttributes redirectAttributes) {
+        try {
+            batchSectionService.deleteSection(id, secid, getAdminId(authentication));
+            redirectAttributes.addFlashAttribute("success", "Section removed.");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/students/{stdid}/section")
+    public String assignStudentSection(@PathVariable("id") Long id,
+                                       @PathVariable("stdid") Long stdid,
+                                       @RequestParam(value = "secid", required = false) Long secid,
+                                       @RequestParam(value = "force", defaultValue = "false") boolean force,
+                                       Authentication authentication,
+                                       RedirectAttributes redirectAttributes) {
+        try {
+            batchSectionService.assignStudent(id, stdid, secid, force, getAdminId(authentication));
+            redirectAttributes.addFlashAttribute("success", "Student section updated.");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/assign-csv")
+    public String assignSectionsFromCsv(@PathVariable("id") Long id,
+                                        @RequestParam("file") MultipartFile file,
+                                        @RequestParam(value = "force", defaultValue = "false") boolean force,
+                                        @RequestParam(value = "dryRun", defaultValue = "false") boolean dryRun,
+                                        Authentication authentication,
+                                        RedirectAttributes redirectAttributes) {
+        try {
+            StudentImportResult result = batchSectionService.assignFromCsv(file, id, force, dryRun, getAdminId(authentication));
+            addAssignmentFeedback(redirectAttributes, result, dryRun);
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", "Section assignment failed: " + ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/auto-split")
+    public String autoSplitSections(@PathVariable("id") Long id,
+                                    @RequestParam(value = "mode", defaultValue = "BLOCKS") String mode,
+                                    @RequestParam(value = "dryRun", defaultValue = "false") boolean dryRun,
+                                    Authentication authentication,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            StudentImportResult result = batchSectionService.autoSplit(id, mode, dryRun, getAdminId(authentication));
+            addAssignmentFeedback(redirectAttributes, result, dryRun);
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", "Auto-split failed: " + ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    private void addAssignmentFeedback(RedirectAttributes redirectAttributes, StudentImportResult result, boolean dryRun) {
+        redirectAttributes.addFlashAttribute("sectionResult", result);
+        redirectAttributes.addFlashAttribute("sectionResultPreview", dryRun);
+        if (result.getSuccessCount() > 0) {
+            redirectAttributes.addFlashAttribute("success", dryRun
+                    ? "Preview only, nothing saved: " + result.getSuccessCount() + " student(s) would be assigned."
+                    : result.getSuccessCount() + " student(s) assigned to sections.");
+        }
+        if (result.getErrorCount() > 0) {
+            redirectAttributes.addFlashAttribute("warning", result.getErrorCount() + " problem(s) found, see details below.");
+        }
     }
 
     @GetMapping("/batches/{id}/edit")

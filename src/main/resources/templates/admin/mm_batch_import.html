@@ -139,7 +139,7 @@
                 </div>
                 <p style="margin-bottom: 8px;">The uploaded CSV must have a header line with the following column headers:</p>
                 <code style="display: block; background: #e2e8f0; padding: 8px 12px; border-radius: 4px; font-weight: 600; font-size: 12px; color: #0f172a; margin-bottom: 8px;">
-                    stdinstid,stdfirstname,stdmiddlename,stdlastname,stdemail,stdgender,stddob
+                    stdinstid,stdfirstname,stdmiddlename,stdlastname,stdemail,stdgender,stddob[,section]
                 </code>
                 <ul style="padding-left: 20px; margin-bottom: 0; line-height: 1.6;">
                     <li><strong>stdinstid</strong>: Unique Institute ID (e.g. <code>202401001</code>)</li>
@@ -148,6 +148,7 @@
                     <li><strong>stdemail</strong>: Student email address (unique)</li>
                     <li><strong>stdgender</strong>: <code>M</code>, <code>F</code>, or <code>O</code></li>
                     <li><strong>stddob</strong>: Date of birth (format: <code>YYYY-MM-DD</code> or <code>DD-MM-YYYY</code>)</li>
+                    <li><strong>section</strong> (optional column): Section of this batch, e.g. <code>A</code>. The section must already exist (create it on the batch page). Leave the column out, or the cell empty, for students without a section.</li>
                     <li><strong>Accounts</strong>: User accounts are created automatically with role <strong>Student (914)</strong> and default password <strong>Daiict@26</strong>.</li>
                 </ul>
             </div>

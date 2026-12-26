@@ -37,7 +37,7 @@
                             <div class="overview-panel">
                                 <div class="info-header">Program:</div>
                                 <div class="info-value" th:text="${programmeName}">Programme Name</div>
-                                <div class="info-sub" th:text="${batchName}">Batch</div>
+                                <div class="info-sub" th:text="${batchName + (sectionName != null and !#strings.isEmpty(sectionName) ? ' - Section ' + sectionName : '')}">Batch</div>
                             </div>
                             <div class="overview-snapshot">
                                 <div class="card-title">Academic Snapshot</div>

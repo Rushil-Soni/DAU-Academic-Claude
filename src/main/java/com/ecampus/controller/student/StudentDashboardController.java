@@ -160,6 +160,7 @@ public class StudentDashboardController {
         model.addAttribute("studentInstId", student.getStdinstid());
         model.addAttribute("programmeName", program != null ? program.getPrgname() : "Programme");
         model.addAttribute("batchName", batch != null ? batch.getBchname() : "");
+        model.addAttribute("sectionName", student.getSection() != null ? student.getSection().getSecname() : "");
         model.addAttribute("studentPhotoPath", studentPhotoPath);
 
         model.addAttribute("currentSemesterLabel", currentSemesterLabel);

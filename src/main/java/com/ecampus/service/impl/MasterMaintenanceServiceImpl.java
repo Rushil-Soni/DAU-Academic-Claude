@@ -7,9 +7,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -27,11 +29,13 @@ import com.ecampus.dto.master.BatchMasterViewDTO;
 import com.ecampus.dto.master.RoleCreateForm;
 import com.ecampus.dto.master.StudentImportResult;
 import com.ecampus.dto.master.UserCreateForm;
+import com.ecampus.model.BatchSections;
 import com.ecampus.model.Batches;
 import com.ecampus.model.Programs;
 import com.ecampus.model.Role;
 import com.ecampus.model.Students;
 import com.ecampus.model.Users;
+import com.ecampus.repository.BatchSectionsRepository;
 import com.ecampus.repository.BatchesRepository;
 import com.ecampus.repository.ProgramsRepository;
 import com.ecampus.repository.RoleRepository;
@@ -54,6 +58,9 @@ public class MasterMaintenanceServiceImpl implements MasterMaintenanceService {
 
     @Autowired
     private StudentsRepository studentsRepository;
+
+    @Autowired
+    private BatchSectionsRepository batchSectionsRepository;
 
     @Autowired
     private ProgramsRepository programsRepository;
@@ -218,6 +225,12 @@ public class MasterMaintenanceServiceImpl implements MasterMaintenanceService {
         Set<String> seenInstIds = new HashSet<>();
         Set<String> seenEmails = new HashSet<>();
 
+        // Active sections of this batch by name; the optional "section" CSV column is resolved against them.
+        Map<String, BatchSections> sectionsByName = new HashMap<>();
+        for (BatchSections sec : batchSectionsRepository.findBySecbchidAndSecrowstateGreaterThanOrderBySecname(bchid, 0L)) {
+            sectionsByName.put(sec.getSecname(), sec);
+        }
+
         Long currentNextStdId = studentsRepository.findNextStudentId();
         Long currentNextUid = userRepository.findNextUid();
 
@@ -242,6 +255,7 @@ public class MasterMaintenanceServiceImpl implements MasterMaintenanceService {
                 String email = getCol(record, "stdemail", "email", "uemail", "mail");
                 String gender = getCol(record, "stdgender", "gender", "sex");
                 String dobStr = getCol(record, "stddob", "dob", "birthdate", "dateofbirth");
+                String sectionName = getCol(record, "section", "stdsection", "sec", "secname");
 
                 // Validation checks
                 if (instId == null || instId.trim().isEmpty()) {
@@ -296,6 +310,17 @@ public class MasterMaintenanceServiceImpl implements MasterMaintenanceService {
                     continue;
                 }
 
+                // Optional section: must exist in this batch when given
+                BatchSections section = null;
+                if (sectionName != null && !sectionName.trim().isEmpty()) {
+                    section = sectionsByName.get(sectionName.trim().toUpperCase(Locale.ROOT));
+                    if (section == null) {
+                        result.addError("Row " + rowNum + ": Section '" + sectionName.trim() + "' does not exist in this batch (student ID " + instId + "). Create the section first.");
+                        result.setErrorCount(result.getErrorCount() + 1);
+                        continue;
+                    }
+                }
+
                 // Check duplicates within CSV
                 if (!seenInstIds.add(instId.toLowerCase(Locale.ROOT))) {
                     result.addError("Row " + rowNum + ": Duplicate Student ID '" + instId + "' found within this CSV file.");
@@ -333,6 +358,7 @@ public class MasterMaintenanceServiceImpl implements MasterMaintenanceService {
                 student.setStdemail(email);
                 student.setStdgender(gender);
                 student.setStddob(dob);
+                student.setStdsecid(section != null ? section.getSecid() : null);
                 student.setStdstatus("A");
                 student.setStdrowstate(1L);
                 student.setStdcreatedby(adminId != null ? adminId : 0L);

@@ -59,3 +59,14 @@ Owner preference: keep the original **session-variable approach** (`CRSID`, `TRM
 - The resolver throws `OfferingResolver.AmbiguousOfferingException` when several offerings match equally well (e.g. two generic offerings of one course in one term). Phase 0.3 found none today.
 - If the app connects as a different DB user than the one used in pgAdmin, uncomment the GRANT lines in the migration.
 - `OfferingResolverRepository` is a second repository on the `TermCourses` entity, used only for the resolver queries.
+
+## F. Phase 3 notes
+
+- **Where to use it:** Admin > Master Maintenance > Batches > (batch) "Students" page. Create sections, then either auto-split (default is *Preview only*; untick to save), upload a `stdinstid,section` CSV (also preview-first), or pick a section per student in the roster.
+- **Fixed sections:** changing a student who already has a section asks for confirmation and, in the CSV, needs "Correct existing assignments". Registrations and grades already recorded for the student are NOT moved. Auto-split never moves students who already have a section.
+- **Removing a section** is a soft delete and is refused while students or offerings are linked. Re-adding the same name brings the old row back (the name is unique per batch in the database).
+- **Section names** are upper-cased, 1 to 10 letters/digits. Capacity is optional; a warning (not an error) is shown when the capacities add up to more than the batch intake.
+- **CSV import of new students** accepts an optional `section` column (existing section of that batch, otherwise the row is rejected). Existing students are handled by the separate assign-CSV.
+- **Moving a student to another batch (plan 3.2 guard):** no screen in the application changes `students.stdbchid` today, so nothing to guard in code. The composite foreign key in the database already refuses a section of another batch. If a "move student" feature is added later it must clear or reassign `stdsecid` in the same update.
+- **Not done in Phase 3 (deferred to Phase 4):** section(s) and instructor columns on `/admin/courses/term` and its Excel (the 3.4 "course" views); the legacy `/admin/batches` page only gets the Master Maintenance link implicitly, no section UI there.
+- The batch list shows the number of active sections per batch; counts are fetched per batch (one small query each).

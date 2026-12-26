@@ -217,7 +217,8 @@ The application (`OfferingResolver`) takes the best `linked` tier and **throws `
 
 ---
 
-## 5. Phase 3 — batches (and the "course" admin views)
+## 5. Phase 3 — batches (and the "course" admin views) — IMPLEMENTED (3.4 course views move to Phase 4; compile and test on the owner side)
+Code: `service/BatchSectionService`, `dto/master/SectionSummaryDTO`, section endpoints in `MasterMaintenanceController`, `mm_batch_detail.html` (sections card, per-student dropdown, auto-split, CSV assign), `mm_batches_list.html` (Sections column), optional `section` column in the student CSV import, section shown on student profile/dashboard and faculty/admin student-info (via `Students.section`).
 
 Sections are created and assigned here. Two UIs manage batches today: the legacy `BatchesController` (`/admin/batches`) and Master Maintenance (`/admin/master-maintenance/batches`). Add sections to **Master Maintenance** (it already owns the student CSV import) and just link to it from the legacy page.
 

@@ -74,6 +74,9 @@
         <div th:if="${error}" class="alert-danger" style="padding: 12px 16px; background-color: #fee2e2; color: #991b1b; border-radius: var(--radius-sm); margin-bottom: 20px;">
             <span th:text="${error}"></span>
         </div>
+        <div th:if="${warning}" style="padding: 12px 16px; background-color: #fef3c7; color: #92400e; border-radius: var(--radius-sm); margin-bottom: 20px;">
+            <span th:text="${warning}"></span>
+        </div>
 
         <!-- Batch Summary Banner -->
         <div class="batch-summary-card">
@@ -97,6 +100,87 @@
             </div>
         </div>
 
+        <!-- Sections -->
+        <div class="table-container" style="margin-bottom: 24px;">
+            <h4 style="font-size: 18px; font-weight: 600; margin-bottom: 4px;">Sections</h4>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
+                Sections belong to this batch for its whole program. Students without a section:
+                <strong th:text="${unassignedCount}">0</strong>
+            </p>
+
+            <div th:if="${sectionResult != null}" style="margin-bottom: 16px; padding: 12px 16px; background: #f1f5f9; border-radius: var(--radius-sm);">
+                <strong th:text="${sectionResultPreview} ? 'Preview (nothing saved)' : 'Result'">Result</strong>
+                <div style="font-size: 13px;">
+                    Rows: <span th:text="${sectionResult.totalRows}">0</span> &middot;
+                    Assigned: <span th:text="${sectionResult.successCount}">0</span> &middot;
+                    Problems: <span th:text="${sectionResult.errorCount}">0</span>
+                </div>
+                <ul th:if="${!#lists.isEmpty(sectionResult.errors)}" style="color: #991b1b; font-size: 13px; margin: 8px 0 0 0;">
+                    <li th:each="e : ${sectionResult.errors}" th:text="${e}"></li>
+                </ul>
+                <details th:if="${!#lists.isEmpty(sectionResult.successStudents)}" style="margin-top: 8px; font-size: 13px;">
+                    <summary>Show assignments</summary>
+                    <ul style="margin: 6px 0 0 0;"><li th:each="a : ${sectionResult.successStudents}" th:text="${a}"></li></ul>
+                </details>
+            </div>
+
+            <table class="data-table" style="margin-bottom: 14px;">
+                <thead>
+                    <tr><th>Section</th><th style="width: 140px;">Capacity</th><th style="width: 110px; text-align:center;">Students</th><th style="width: 110px; text-align:center;">Offerings</th><th style="width: 260px;">Actions</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(sections)}">
+                        <td colspan="5" style="text-align:center; color: var(--text-muted); padding: 18px;">No sections yet. Add the first one below (for example A).</td>
+                    </tr>
+                    <tr th:each="sec : ${sections}">
+                        <td><input type="text" name="secname" th:attr="form=${'secForm' + sec.secid}" th:value="${sec.secname}" maxlength="10" required style="width: 90px; padding: 4px 8px;"></td>
+                        <td><input type="number" name="seccapacity" th:attr="form=${'secForm' + sec.secid}" th:value="${sec.seccapacity}" min="1" style="width: 110px; padding: 4px 8px;"></td>
+                        <td style="text-align:center;" th:text="${sec.studentCount}">0</td>
+                        <td style="text-align:center;" th:text="${sec.offeringCount}">0</td>
+                        <td>
+                            <form th:id="${'secForm' + sec.secid}" th:action="@{/admin/master-maintenance/batches/{id}/sections/{secid}/edit(id=${batch.bchid},secid=${sec.secid})}" method="post" style="display:inline;">
+                                <button type="submit" class="btn-outline" style="padding: 4px 12px;">Save</button>
+                                <button type="submit" class="btn-warning" style="padding: 4px 12px;"
+                                        th:formaction="@{/admin/master-maintenance/batches/{id}/sections/{secid}/delete(id=${batch.bchid},secid=${sec.secid})}"
+                                        onclick="return confirm('Remove this section? Only possible while it has no students or offerings.');">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <form th:action="@{/admin/master-maintenance/batches/{id}/sections/add(id=${batch.bchid})}" method="post"
+                  style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-bottom: 18px;">
+                <div><label style="font-size: 12px; display:block;">New section</label>
+                    <input type="text" name="secname" maxlength="10" placeholder="A" required style="width: 90px; padding: 6px 8px;"></div>
+                <div><label style="font-size: 12px; display:block;">Capacity (optional)</label>
+                    <input type="number" name="seccapacity" min="1" style="width: 130px; padding: 6px 8px;"></div>
+                <button type="submit" class="btn">+ Add section</button>
+            </form>
+
+            <div style="display: flex; gap: 28px; flex-wrap: wrap; border-top: 1px solid #e5e7eb; padding-top: 14px;" th:if="${!#lists.isEmpty(sections)}">
+                <form th:action="@{/admin/master-maintenance/batches/{id}/sections/auto-split(id=${batch.bchid})}" method="post" style="min-width: 280px;">
+                    <strong style="font-size: 14px;">Auto-split students without a section</strong>
+                    <div style="margin: 6px 0;">
+                        <select name="mode" style="padding: 6px 8px;">
+                            <option value="BLOCKS">Blocks by institute ID (A first, then B, ...)</option>
+                            <option value="ROUND_ROBIN">Round-robin (A, B, C, A, B, C ...)</option>
+                        </select>
+                    </div>
+                    <label style="font-size: 13px;"><input type="checkbox" name="dryRun" value="true" checked> Preview only (do not save)</label><br>
+                    <button type="submit" class="btn-outline" style="margin-top: 6px;">Run</button>
+                </form>
+                <form th:action="@{/admin/master-maintenance/batches/{id}/sections/assign-csv(id=${batch.bchid})}" method="post" enctype="multipart/form-data" style="min-width: 280px;">
+                    <strong style="font-size: 14px;">Assign from CSV</strong>
+                    <div style="font-size: 12px; color: var(--text-muted);">Columns: <code>stdinstid,section</code></div>
+                    <input type="file" name="file" accept=".csv" required style="margin: 6px 0;"><br>
+                    <label style="font-size: 13px;"><input type="checkbox" name="dryRun" value="true" checked> Preview only (do not save)</label><br>
+                    <label style="font-size: 13px;"><input type="checkbox" name="force" value="true"> Correct existing assignments</label><br>
+                    <button type="submit" class="btn-outline" style="margin-top: 6px;">Upload</button>
+                </form>
+            </div>
+        </div>
+
         <div class="table-container">
             <div class="top-actions" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <div>
@@ -111,17 +195,18 @@
                 <table class="data-table" id="studentsTable">
                     <thead>
                         <tr>
-                            <th style="width: 16%;">Institute ID</th>
-                            <th style="width: 28%;">Student Name</th>
-                            <th style="width: 26%;">Email</th>
-                            <th style="width: 8%; text-align: center;">Gender</th>
-                            <th style="width: 12%;">DOB</th>
+                            <th style="width: 14%;">Institute ID</th>
+                            <th style="width: 24%;">Student Name</th>
+                            <th style="width: 22%;">Email</th>
+                            <th style="width: 14%; text-align: center;">Section</th>
+                            <th style="width: 6%; text-align: center;">Gender</th>
+                            <th style="width: 10%;">DOB</th>
                             <th style="width: 10%; text-align: center;">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr th:if="${#lists.isEmpty(students)}">
-                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
                                 No students found in this batch yet. Click "Import Students (CSV)" above to add students.
                             </td>
                         </tr>
@@ -129,6 +214,19 @@
                             <td style="font-weight: 600; color: var(--primary-dark);" th:text="${s.stdinstid}"></td>
                             <td th:text="${s.stdfirstname + (s.stdmiddlename != null and !s.stdmiddlename.isEmpty() ? ' ' + s.stdmiddlename : '') + ' ' + s.stdlastname}"></td>
                             <td th:text="${s.stdemail != null ? s.stdemail : '-'}"></td>
+                            <td style="text-align: center;">
+                                <form th:action="@{/admin/master-maintenance/batches/{id}/students/{stdid}/section(id=${batch.bchid},stdid=${s.stdid})}" method="post"
+                                      th:attr="data-had=${s.stdsecid != null}" style="display: flex; gap: 4px; align-items: center; justify-content: center;">
+                                    <select name="secid" th:attr="data-orig=${s.stdsecid != null ? s.stdsecid : ''}" style="padding: 2px 4px;"
+                                            onchange="var f=this.form; var had=f.getAttribute('data-had')==='true';
+                                                      if (had && !confirm('This student already has a section. Sections normally stay fixed for the whole program. Correct the assignment?')) { this.value=this.getAttribute('data-orig'); return; }
+                                                      f.querySelector('.force-box').checked = had; f.submit();">
+                                        <option value="" th:selected="${s.stdsecid == null}">&mdash;</option>
+                                        <option th:each="sec : ${sections}" th:value="${sec.secid}" th:text="${sec.secname}" th:selected="${s.stdsecid != null and s.stdsecid == sec.secid}"></option>
+                                    </select>
+                                    <input type="checkbox" name="force" value="true" class="force-box" style="display:none;">
+                                </form>
+                            </td>
                             <td style="text-align: center;" th:text="${s.stdgender != null ? s.stdgender : '-'}"></td>
                             <td th:text="${s.stddob != null ? #temporals.format(s.stddob, 'dd-MM-yyyy') : '-'}"></td>
                             <td style="text-align: center;">

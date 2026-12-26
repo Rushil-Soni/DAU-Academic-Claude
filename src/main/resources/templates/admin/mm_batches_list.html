@@ -79,12 +79,13 @@
                             <th style="width: 24%;">Specialization / Scheme</th>
                             <th style="width: 10%; text-align: center;">Intake</th>
                             <th style="width: 8%; text-align: center;">Students</th>
+                            <th style="width: 8%; text-align: center;">Sections</th>
                             <th style="width: 18%; text-align: center;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr th:if="${#lists.isEmpty(batches)}">
-                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
                                 No batches found. Click "+ Create New Batch" to add an academic batch.
                             </td>
                         </tr>
@@ -96,6 +97,7 @@
                             <td style="text-align: center;">
                                 <span class="badge-count" th:text="${b.studentCount}">0</span>
                             </td>
+                            <td style="text-align: center;" th:text="${sectionCounts[b.bchid]}">0</td>
                             <td class="action-cell">
                                 <div class="action-buttons-wrapper">
                                     <a th:href="@{/admin/master-maintenance/batches/{id}(id=${b.bchid})}" class="btn-action btn-primary-custom" style="background: var(--primary); color: white; padding: 4px 10px; font-size: 12px;" title="View students in this batch">Students</a>
