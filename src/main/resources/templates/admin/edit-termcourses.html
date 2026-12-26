@@ -63,6 +63,7 @@
                         <th style="background-color: #003366; color: white;">Total Marks</th>
                         <th style="background-color: #003366; color: white;">Faculty</th>
                         <th style="background-color: #003366; color: white;">Slot</th>
+                        <th style="background-color: #003366; color: white;">Section(s)</th>
                         <th style="background-color: #003366; color: white;">Delete</th>
                     </tr>
                 </thead>
@@ -85,6 +86,7 @@
                         <td>
                             <input type="number" name="tcrslot" th:value="${tc.tcrslot}" class="form-control form-control-sm" style="width:80px;" />
                         </td>
+                        <td th:text="${tc.sectionLabel}"></td>
                         <td>
                             <button type="button" class="btn btn-sm btn-danger" 
                                     th:onclick="'deleteTermCourse(' + ${tc.tcrid} + ', ' + ${termId} + ')'">
@@ -93,7 +95,7 @@
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(electives)}">
-                        <td colspan="7" class="text-center text-muted">No elective courses found</td>
+                        <td colspan="8" class="text-center text-muted">No elective courses found</td>
                     </tr>
                 </tbody>
             </table>
@@ -118,6 +120,7 @@
                         <th style="background-color: #003366; color: white;">Total Marks</th>
                         <th style="background-color: #003366; color: white;">Faculty</th>
                         <th style="background-color: #003366; color: white;">Slot</th>
+                        <th style="background-color: #003366; color: white;">Section(s)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -139,9 +142,13 @@
                         <td>
                             <input type="number" name="tcrslot" th:value="${tc.tcrslot}" class="form-control form-control-sm" style="width:80px;" />
                         </td>
+                        <td>
+                            <div th:text="${tc.sectionLabel}" class="small"></div>
+                            <a th:href="@{/admin/term-courses/sections(tcrid=${tc.tcrid})}" class="btn btn-sm btn-outline-primary mt-1">Manage sections</a>
+                        </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(coreAndIP)}">
-                        <td colspan="6" class="text-center text-muted">No core/internship/project courses found</td>
+                        <td colspan="7" class="text-center text-muted">No core/internship/project courses found</td>
                     </tr>
                 </tbody>
             </table>

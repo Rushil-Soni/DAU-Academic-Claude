@@ -70,3 +70,17 @@ Owner preference: keep the original **session-variable approach** (`CRSID`, `TRM
 - **Moving a student to another batch (plan 3.2 guard):** no screen in the application changes `students.stdbchid` today, so nothing to guard in code. The composite foreign key in the database already refuses a section of another batch. If a "move student" feature is added later it must clear or reassign `stdsecid` in the same update.
 - **Not done in Phase 3 (deferred to Phase 4):** section(s) and instructor columns on `/admin/courses/term` and its Excel (the 3.4 "course" views); the legacy `/admin/batches` page only gets the Master Maintenance link implicitly, no section UI there.
 - The batch list shows the number of active sections per batch; counts are fetched per batch (one small query each).
+
+## G. Phase 4 notes (term courses and sections)
+
+- **How to use:** Admin > Term Courses > Edit (term). Core/IP rows have a **Manage sections** button (a Section(s) column shows who each offering serves; "All" = general offering). On the sections page: *Create a section offering* (tick the sections one instructor teaches, pick the instructor, optional), *Add section* to an existing section offering, *remove* a section, *Delete offering*. Instructor, marks and slot of the new offering are then edited on the normal Edit Term Courses page, because it is an ordinary `termcourses` row.
+- **Which sections are offered:** active sections of batches that have this course in a semester of this term (`semestercourses`). A section can serve only one offering of a course per term (database unique key).
+- **General offering stays:** after a split the original offering is untouched and keeps serving everyone without a section-specific offering (other batches, unsectioned students, sections with no offering). It is not retired automatically.
+- **Safety rules:** electives are not sectioned (D3); unlinking the last section or deleting is refused when registrations, grades, elective availability or semester-course pointers exist; create section offerings before registration opens, because existing registrations are not moved.
+- **`semestercourses.scrtcrid`** still points to the general offering. Registration will use the resolver (Phase 5), not that pointer, once `sections.enabled=true`.
+- **OPEN: `termcoursecredits`.** It is a base table and nothing in this repo writes to it, so a DB trigger or an external process probably fills it for new `termcourses` rows. New section offerings need their row, or SPI/CPI will miss the credits. Run in pgAdmin and send the output so the copy step can be added (or confirmed unnecessary):
+  1. `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema='ec2' AND table_name='termcoursecredits' ORDER BY ordinal_position;`
+  2. `SELECT tgname, pg_get_triggerdef(oid) FROM pg_trigger WHERE tgrelid IN ('ec2.termcourses'::regclass, 'ec2.termcoursecredits'::regclass) AND NOT tgisinternal;`
+  3. `SELECT * FROM ec2.termcoursecredits ORDER BY 1 DESC LIMIT 5;`
+- `tcrid` is still generated with `MAX+1` (existing convention, no DB sequence); a duplicate is possible only if two admins create offerings in the same instant.
+- Not yet shown: section labels on the read-only term-courses list page and on `/admin/courses/term` (+ Excel).

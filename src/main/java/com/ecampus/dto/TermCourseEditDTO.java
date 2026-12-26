@@ -10,5 +10,6 @@ public record TermCourseEditDTO(
         Long tcrfacultyid,
         String facultyName,
         Long tcrslot,
-        String crstype
+        String crstype,
+        String sectionLabel
 ) {}

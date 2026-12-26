@@ -4,6 +4,7 @@ import com.ecampus.dto.*;
 import com.ecampus.model.*;
 import com.ecampus.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.ecampus.service.TermCourseSectionService;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -32,6 +33,12 @@ public class TermCoursesController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private TermCourseSectionService termCourseSectionService;
+
+    @Autowired
+    private TermCourseSectionsRepository termCourseSectionsRepository;
 
     // LIST TERM COURSES (DESC ORDER BY termId, then courseCode)
     @GetMapping
@@ -155,6 +162,11 @@ public class TermCoursesController {
         int addedCount = 0;
         for (TermCourses prevTc : previousElectives) {
             Long crsid = prevTc.getTcrcrsid();
+
+            // Electives are batch-level; never copy an offering that is tied to sections of an older batch
+            if (!termCourseSectionsRepository.findByTcstcrid(prevTc.getTcrid()).isEmpty()) {
+                continue;
+            }
             
             // Check if this course already exists in current term
             boolean exists = termCourseRepository.existsByTcrtrmidAndTcrcrsid(termId, crsid);
@@ -210,6 +222,9 @@ public class TermCoursesController {
         Map<Long, String> facultyMap = allFaculty.stream()
                 .collect(Collectors.toMap(Users::getUid, Users::getUfullname, (a, b) -> a));
 
+        // Section label per offering ("BTech ICT 2023: A, B"); offerings without links serve everyone
+        Map<Long, String> sectionLabels = termCourseSectionService.getSectionLabels(termId);
+
         // Get all term courses for this term
         List<TermCourses> allTermCourses = termCourseRepository.findByTcrtrmidOrderByTcrid(termId);
 
@@ -239,7 +254,8 @@ public class TermCoursesController {
                     tc.getTcrfacultyid(),
                     facultyName,
                     tc.getTcrslot(),
-                    tc.getCrstype()
+                    tc.getCrstype(),
+                    sectionLabels.getOrDefault(tc.getTcrid(), "All")
             );
 
             if ("ELECTIVE".equalsIgnoreCase(tc.getCrstype())) {
