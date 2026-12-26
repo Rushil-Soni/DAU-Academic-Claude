@@ -54,4 +54,18 @@ public interface OfferingResolverRepository extends JpaRepository<TermCourses, L
         """, nativeQuery = true)
     List<ActiveTermCourse> findGenericActiveTermCourses(@Param("crsid") Long crsid,
                                                   @Param("trmid") Long trmid);
+
+    /**
+     * Retake pool: EVERY active offering of the course in the term, whatever batch/section it serves.
+     * Used for backlog / grade-improvement / audit registrations, where the student may sit in a
+     * different batch than the one the offering was created for.
+     */
+    @Query(value = """
+        SELECT tc.tcrid AS tcrid, 0 AS linked
+        FROM ec2.termcourses tc
+        WHERE tc.tcrcrsid = :crsid AND tc.tcrtrmid = :trmid AND tc.tcrrowstate > 0
+        ORDER BY tc.tcrid
+        """, nativeQuery = true)
+    List<ActiveTermCourse> findAllActiveTermCourses(@Param("crsid") Long crsid,
+                                                    @Param("trmid") Long trmid);
 }

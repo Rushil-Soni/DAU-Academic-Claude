@@ -272,18 +272,19 @@ Today one `crsidToTcrid` map is shared across all active batches, and each batch
 
 ---
 
-## 7. Phase 5 — studentRegistration
+## 7. Phase 5 — studentRegistration  (DONE, awaiting compile/test)
 
-Core problem: registration saves `srctcrid = semestercourses.scrtcrid` (`StudentRegistrationService`, about L316 and L447) and the 5 raw queries in `SemesterCoursesRepository` return `scrtcrid`. The controller also reads a `tcrid` posted by the browser (`StudentRegistrationController` about L412) and trusts it.
+Approach (differs from the first sketch, to keep the `sections.enabled=false` rollback intact): the raw queries and `CourseRegistrationDTO.scrtcrid` are **unchanged**; `StudentRegistrationService` post-processes each row through `OfferingResolver`. With the switch off the resolver returns the legacy `scrtcrid`, so behaviour is identical to before.
 
-- [ ] **Queries** (`SemesterCoursesRepository`): `getCoreCoursesBySemesterRaw`, `getProjectInternshipCoursesBySemesterRaw`, `getBacklogCoursesForStudentBySemesterRaw`, `getGradeImprovementCoursesForStudentBySemesterRaw`, `getAuditCoursesForStudentBySemesterRaw`: replace the `scrtcrid` column with the resolver (2.3), passing the student's `stdsecid` and the registering semester's term. Also `getCoreCoursesBySemesterId` and `getccbysemid` (entities carrying `scrtcrid`): callers must stop using `getScrtcrid()`.
-- [ ] **Backlog / improvement:** these queries reuse an **older** semester's `scrtcrid`. I could not confirm from the code that this is re-pointed to the current term's offering. First trace and document what happens today; then resolve against the **current** term (D2).
-- [ ] **Optional lists** (`TermCoursesRepository.getOCourses`, `getOTermCourses`, `getOBCourses`, `getGICourses`): `getOCourses` excludes by `NOT IN (SELECT scrtcrid…)`, which no longer excludes the other section's offering. Exclude by **course**, and add the section predicate so a student only sees offerings they may take (D2).
-- [ ] **Server-side validation:** the form posts only the semester-course id; `StudentRegistrationService` computes the offering through the resolver, or validates a posted `tcrid` against the allowed set. A tampered `tcrid` is rejected.
-- [ ] **Blocked offerings:** `blockedTcrIds` (built from `scrtcrid`) must be built from resolved offerings.
-- [ ] **Templates** (`student-registration.html`, `-edit.html`, `-additional.html`): show instructor and section next to each course.
-- [ ] Optional: capacity check `count(registrations on offering) ≤ seccapacity` (warn, do not block, in the first release).
-- [ ] `StudentRegistrationCoursesRepository.findRegisteredStudentsByTcrid` etc. need no change.
+- [x] **Core / project rows:** `getCoreCoursesBySemester(sem, studentId)` and `getProjectInternshipCoursesBySemester(sem, studentId)` resolve the offering from the student's section (generic if none). No offering / ambiguous: row kept with an explanatory label and no tcrid, and the save is refused with a clear message.
+- [x] **Backlog / grade improvement / audit (cross-batch retakes):** the pool is EVERY active offering of the course in the current term (`OfferingResolver.retakePool`), whichever batch or section it was created for. No admin step. Each course is shown once per offering; the student's own section's offering (else generic) comes first. Courses with no offering this term are not listed. Eligibility for the retake is unchanged (checked on the student side already).
+- [x] **Server-side validation** (`validateOfferings`, both save paths): posted tcrid must equal the resolved offering for core/project, or be in the retake pool for backlog/GI/audit; duplicate course in one submission rejected; errors are flashed to the student.
+- [x] **Blocked offerings:** `blockedTcrIds` now compares resolved tcrids; course-level blocking (`blockedCourseIds`) was already present and is what stops duplicates across offerings.
+- [x] **Already registered:** the registered offering (`srctcrid`) is shown, and the other offerings of that course are removed from the pick lists.
+- [x] **Templates:** section and instructor shown under the course title in `-edit.html` and `-additional.html` (carried into the JS "selected" rows via `data-title`).
+- [x] **Not implemented on purpose:** capacity check against `seccapacity` (user decision).
+- [x] `TermCoursesRepository.getOCourses/getOTermCourses/getOBCourses/getGICourses`: no Java caller exists (only the declarations), so nothing to change; leave as is.
+- [x] `StudentRegistrationCoursesRepository.findRegisteredStudentsByTcrid` etc. need no change.
 
 ---
 

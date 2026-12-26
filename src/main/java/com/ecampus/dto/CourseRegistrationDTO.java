@@ -20,7 +20,21 @@ public class CourseRegistrationDTO {
     private String regType;                // Registration type (REGULAR/BACKLOG/GRADE-IMPROVEMENT/AUDIT)
     private String remarks;                // Registration remarks
     private Boolean isDrop;                // Mark for dropping
+    private String offeringLabel;          // Section / instructor of the offering (null when sections are disabled)
     
+    public String getOfferingLabel() { return offeringLabel; }
+    public void setOfferingLabel(String offeringLabel) { this.offeringLabel = offeringLabel; }
+
+    /** Shallow copy (used to expand one course row into one row per selectable offering). */
+    public CourseRegistrationDTO copy() {
+        CourseRegistrationDTO c = new CourseRegistrationDTO();
+        c.srcid = srcid; c.scrid = scrid; c.scrcrsid = scrcrsid; c.scrtcrid = scrtcrid;
+        c.courseCode = courseCode; c.courseTitle = courseTitle; c.credits = credits; c.ctpid = ctpid;
+        c.courseType = courseType; c.courseTypeCode = courseTypeCode; c.regType = regType;
+        c.remarks = remarks; c.isDrop = isDrop; c.offeringLabel = offeringLabel;
+        return c;
+    }
+
     // Getters and Setters
     public Long getSrcid() { return srcid; }
     public void setSrcid(Long srcid) { this.srcid = srcid; }

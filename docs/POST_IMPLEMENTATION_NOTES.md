@@ -84,3 +84,14 @@ Owner preference: keep the original **session-variable approach** (`CRSID`, `TRM
 - **Section labels shown** on the term-courses list page, the Edit page, `/admin/courses/term` and its Excel.
 - **`/admin/courses/term` template:** `CourseController` returned the view `term_courses`, which did not exist in the repo, so the page could not render. I created `templates/term_courses.html` (academic year and term selectors, course table with instructor and sections, Excel download). Replace it if the page is meant to look different.
 - **Excel (`/term/excel`):** the old code wrote 7 cells per row under 5 headers; I added headers "Faculty Email" and "Check" for the two unlabeled columns and a new "Section(s)" column ("All" = general offering).
+
+## H. Phase 5 notes (student registration)
+
+- **Switch:** everything here is active only when `sections.enabled=true`. With it `false` (default) the queries, rows, labels and validation behave exactly as before.
+- **Core / project courses:** follow the student's section; a student with no section gets generic offerings only. If a core course has no offering for the student (e.g. all offerings are section-specific and the student has no section), the edit page shows a message under the course and saving is refused until the admin assigns a section or adds a generic offering.
+- **Backlog / grade improvement / audit:** the student can choose any active offering of the course this term, including another batch's section offering. Each choice is listed as its own row labelled `Section <batch: name> - <instructor>` or `General - <instructor>`; the student's own section's offering is listed first. Only one offering of a course can be registered (course-level blocking plus a server check). Admin intervention is not needed.
+- **Pick lists** no longer show other offerings of a course already registered.
+- **Validation:** posted tcrids are no longer trusted when sections are enabled (see `validateOfferings`). Existing registration rows (with `srcid`) keep the offering they were saved with.
+- **Not done by design:** no capacity check against `seccapacity`.
+- **Known limits:** (1) a student already registered before the switch is turned on keeps the legacy offering; nothing is moved. (2) The core edit page re-resolves on each load, so if an admin re-links sections after a student registered, the page may show a different offering than was saved (the saved one is still what grades use). (3) `semestercourses.scrtcrid` is still read, but only as the legacy fallback passed to the resolver.
+- **Tests to run:** student in section A, in section B, with no section; backlog course offered only to a junior batch's section; GI course with two offerings; tampered tcrid (edit the hidden field) rejected; switch off = same as before.

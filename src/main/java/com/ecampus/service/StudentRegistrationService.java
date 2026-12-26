@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,7 +23,10 @@ import com.ecampus.model.Semesters;
 import com.ecampus.model.StudentRegistrationCourses;
 import com.ecampus.model.StudentRegistrations;
 import com.ecampus.model.Students;
+import com.ecampus.model.SemesterCourses;
+import com.ecampus.model.TermCourses;
 import com.ecampus.repository.SemesterCoursesRepository;
+import com.ecampus.repository.TermCoursesRepository;
 import com.ecampus.repository.SemestersRepository;
 import com.ecampus.repository.StudentRegistrationCoursesRepository;
 import com.ecampus.repository.StudentRegistrationsRepository;
@@ -43,6 +48,15 @@ public class StudentRegistrationService {
 
     @Autowired
     private StudentRegistrationCoursesRepository registrationCoursesRepo;
+
+    @Autowired
+    private OfferingResolver offeringResolver;
+
+    @Autowired
+    private TermCoursesRepository termCoursesRepo;
+
+    @Autowired
+    private TermCourseSectionService termCourseSectionService;
 
     public Students getStudentById(Long id) {
         return studentRepo.findStudent(id);
@@ -85,6 +99,15 @@ public class StudentRegistrationService {
         return mapCourseRows(coreCourses);
     }
 
+    /** CORE courses for this student: each row's offering is resolved from the student's section. */
+    public List<CourseRegistrationDTO> getCoreCoursesBySemester(Long semesterId, Long studentId) {
+        return applyStandardOfferings(getCoreCoursesBySemester(semesterId), studentId, semesterId);
+    }
+
+    public List<CourseRegistrationDTO> getProjectInternshipCoursesBySemester(Long semesterId, Long studentId) {
+        return applyStandardOfferings(getProjectInternshipCoursesBySemester(semesterId), studentId, semesterId);
+    }
+
     public List<CourseRegistrationDTO> getProjectInternshipCoursesBySemester(Long semesterId) {
         List<Object[]> rows = semesterCoursesRepo.getProjectInternshipCoursesBySemesterRaw(semesterId);
         return mapCourseRows(rows);
@@ -92,7 +115,7 @@ public class StudentRegistrationService {
 
     public List<CourseRegistrationDTO> getBacklogCoursesForStudentBySemester(Long studentId, Long semesterId) {
         List<Object[]> rows = semesterCoursesRepo.getBacklogCoursesForStudentBySemesterRaw(studentId, semesterId);
-        List<CourseRegistrationDTO> backlog = mapCourseRows(rows);
+        List<CourseRegistrationDTO> backlog = applyRetakeOfferings(mapCourseRows(rows), studentId, semesterId);
         backlog.forEach(dto -> {
             dto.setRegType("BACKLOG");
             if (isBlank(dto.getRemarks())) {
@@ -104,7 +127,7 @@ public class StudentRegistrationService {
 
     public List<CourseRegistrationDTO> getGradeImprovementCoursesForStudentBySemester(Long studentId, Long semesterId) {
         List<Object[]> rows = semesterCoursesRepo.getGradeImprovementCoursesForStudentBySemesterRaw(studentId, semesterId);
-        List<CourseRegistrationDTO> gradeImprovement = mapCourseRows(rows);
+        List<CourseRegistrationDTO> gradeImprovement = applyRetakeOfferings(mapCourseRows(rows), studentId, semesterId);
         gradeImprovement.forEach(dto -> {
             dto.setRegType("GRADE-IMPROVEMENT");
             if (isBlank(dto.getRemarks())) {
@@ -154,19 +177,21 @@ public class StudentRegistrationService {
             existingAdditionalCourses.stream().map(CourseRegistrationDTO::getScrtcrid).filter(id -> id != null).forEach(blockedTcrIds::add);
         }
 
-        return audits.stream()
+        List<CourseRegistrationDTO> filtered = audits.stream()
                 .filter(dto -> dto.getScrid() != null && !blockedScrids.contains(dto.getScrid()))
                 .filter(dto -> dto.getScrcrsid() == null || !blockedCourseIds.contains(dto.getScrcrsid()))
                 .filter(dto -> dto.getScrtcrid() == null || !blockedTcrIds.contains(dto.getScrtcrid()))
                 .peek(dto -> dto.setRegType("AUDIT"))
                 .collect(Collectors.toList());
+        // audit = retake rules: any offering of the course this term (no-op when sections are disabled)
+        return applyRetakeOfferings(filtered, studentId, semesterId);
     }
 
     public List<CourseRegistrationDTO> getAdditionalRegisteredCourses(Long srgId, Long semesterId, Long studentId) {
-        List<CourseRegistrationDTO> coreRows = getCoreCoursesBySemester(semesterId);
+        List<CourseRegistrationDTO> coreRows = getCoreCoursesBySemester(semesterId, studentId);
         List<CourseRegistrationDTO> backlogRows = getBacklogCoursesForStudentBySemester(studentId, semesterId);
         List<CourseRegistrationDTO> gradeImprovementRows = getGradeImprovementCoursesForStudentBySemester(studentId, semesterId);
-        List<CourseRegistrationDTO> projectRows = getProjectInternshipCoursesBySemester(semesterId);
+        List<CourseRegistrationDTO> projectRows = getProjectInternshipCoursesBySemester(semesterId, studentId);
 
         List<StudentRegistrationCourses> registered = registrationCoursesRepo.findBySrgId(srgId);
         if (registered.isEmpty()) {
@@ -203,6 +228,7 @@ public class StudentRegistrationService {
         for (CourseRegistrationDTO row : candidateByScrid.values()) {
             StudentRegistrationCourses rc = byScrid.get(row.getScrid());
             if (rc != null) {
+                showRegisteredOffering(row, rc, semesterId);
                 row.setSrcid(rc.getSrcid());
                 row.setRegType(rc.getSrctype());
                 String remarks = rc.getSrcfield1();
@@ -263,6 +289,7 @@ public class StudentRegistrationService {
         for (CourseRegistrationDTO row : candidateByScrid.values()) {
             StudentRegistrationCourses rc = byScrid.get(row.getScrid());
             if (rc != null) {
+                showRegisteredOffering(row, rc, semesterId);
                 row.setSrcid(rc.getSrcid());
                 row.setRegType(rc.getSrctype());
                 String regType = rc.getSrctype();
@@ -297,6 +324,8 @@ public class StudentRegistrationService {
             registration.setSrgrowstate(1L);
             registration = registrationRepo.save(registration);
         }
+
+        validateOfferings(studentId, semesterId, additionalCourseDTOs);
 
         for (CourseRegistrationDTO dto : additionalCourseDTOs) {
             List<StudentRegistrationCourses> existingRows = registrationCoursesRepo
@@ -341,6 +370,190 @@ public class StudentRegistrationService {
                         }
                         registrationCoursesRepo.save(existing);
                     }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ sections (Phase 5)
+
+    public boolean isSectionsEnabled() {
+        return offeringResolver.isSectionsEnabled();
+    }
+
+    /** True when the posted/registered row refers to the same offering (always true when sections are disabled). */
+    public boolean sameOffering(CourseRegistrationDTO row, CourseRegistrationDTO registered) {
+        return !isSectionsEnabled() || Objects.equals(row.getScrtcrid(), registered.getScrtcrid());
+    }
+
+    private static final Set<String> RETAKE_TYPES = Set.of("BACKLOG", "GRADE-IMPROVEMENT", "AUDIT");
+
+    private Long termOf(Long semesterId) {
+        return semesterRepo.findById(semesterId).map(Semesters::getStrtrmid).orElse(null);
+    }
+
+    private Long sectionOf(Long studentId) {
+        Students st = studentRepo.findStudent(studentId);
+        return st == null ? null : st.getStdsecid();
+    }
+
+    /**
+     * CORE / PROJECT rows: the offering follows the student's section (generic offering when the student
+     * has none). With sections disabled the legacy semestercourses.scrtcrid is returned unchanged.
+     */
+    private List<CourseRegistrationDTO> applyStandardOfferings(List<CourseRegistrationDTO> rows, Long studentId, Long semesterId) {
+        if (!isSectionsEnabled()) {
+            return rows;
+        }
+        Long trmid = termOf(semesterId);
+        Long secid = sectionOf(studentId);
+        for (CourseRegistrationDTO row : rows) {
+            String problem = null;
+            try {
+                row.setScrtcrid(offeringResolver.resolve(row.getScrcrsid(), trmid, secid, row.getScrtcrid()).orElse(null));
+                if (row.getScrtcrid() == null) {
+                    problem = "No offering available for your section - contact the academic office";
+                }
+            } catch (OfferingResolver.AmbiguousOfferingException e) {
+                row.setScrtcrid(null);
+                problem = "Offering is ambiguous for your section - contact the academic office";
+            }
+            row.setOfferingLabel(problem);
+        }
+        Map<Long, String> labels = offeringLabels(trmid, rows.stream().map(CourseRegistrationDTO::getScrtcrid)
+                .filter(Objects::nonNull).collect(Collectors.toSet()), false);
+        for (CourseRegistrationDTO row : rows) {
+            if (row.getScrtcrid() != null) {
+                row.setOfferingLabel(labels.get(row.getScrtcrid()));
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * BACKLOG / GRADE-IMPROVEMENT / AUDIT rows: the student may sit in ANY active offering of the course this
+     * term (their own batch's section, another batch's section, or the generic one) - no admin step.
+     * Each course becomes one row per offering; the student's own section's offering (else generic,
+     * else the only one) comes first. Courses with no offering this term are dropped from the list.
+     * With sections disabled the rows are returned unchanged.
+     */
+    private List<CourseRegistrationDTO> applyRetakeOfferings(List<CourseRegistrationDTO> rows, Long studentId, Long semesterId) {
+        if (!isSectionsEnabled()) {
+            return rows;
+        }
+        Long trmid = termOf(semesterId);
+        Long secid = sectionOf(studentId);
+        Map<Long, List<Long>> poolByCourse = new HashMap<>();
+        Set<Long> all = new HashSet<>();
+        for (CourseRegistrationDTO row : rows) {
+            if (row.getScrcrsid() != null && !poolByCourse.containsKey(row.getScrcrsid())) {
+                List<Long> pool = offeringResolver.retakePool(row.getScrcrsid(), trmid);
+                poolByCourse.put(row.getScrcrsid(), pool);
+                all.addAll(pool);
+            }
+        }
+        Map<Long, String> labels = offeringLabels(trmid, all, true);
+        List<CourseRegistrationDTO> out = new ArrayList<>();
+        for (CourseRegistrationDTO row : rows) {
+            List<Long> pool = poolByCourse.getOrDefault(row.getScrcrsid(), List.of());
+            Long preferred = offeringResolver.resolveQuietly(row.getScrcrsid(), trmid, secid, null)
+                    .filter(pool::contains).orElse(null);
+            List<Long> ordered = new ArrayList<>(pool);
+            if (preferred != null) {
+                ordered.remove(preferred);
+                ordered.add(0, preferred);
+            }
+            for (Long tcrid : ordered) {
+                CourseRegistrationDTO copy = row.copy();
+                copy.setScrtcrid(tcrid);
+                copy.setOfferingLabel(labels.get(tcrid));
+                out.add(copy);
+            }
+        }
+        return out;
+    }
+
+    /** For an already-registered row, show/keep the offering that was actually registered. */
+    private void showRegisteredOffering(CourseRegistrationDTO row, StudentRegistrationCourses rc, Long semesterId) {
+        if (!isSectionsEnabled() || rc.getSrctcrid() == null) {
+            return;
+        }
+        row.setScrtcrid(rc.getSrctcrid());
+        Long trmid = termOf(semesterId);
+        row.setOfferingLabel(offeringLabels(trmid, Set.of(rc.getSrctcrid()), true).get(rc.getSrctcrid()));
+    }
+
+    /** "2023: A - Dr Name" per offering. {@code tagGeneric}: show "General" for offerings with no section link. */
+    private Map<Long, String> offeringLabels(Long trmid, Set<Long> tcrids, boolean tagGeneric) {
+        Map<Long, String> out = new HashMap<>();
+        if (tcrids.isEmpty() || trmid == null) {
+            return out;
+        }
+        Map<Long, String> sectionLabels = termCourseSectionService.getSectionLabels(trmid);
+        for (TermCourses tc : termCoursesRepo.findAllById(tcrids)) {
+            String section = sectionLabels.get(tc.getTcrid());
+            String instructor = null;
+            if (tc.getUser() != null) {
+                instructor = !isBlank(tc.getUser().getUfullname()) ? tc.getUser().getUfullname() : tc.getUser().getUname();
+            }
+            List<String> parts = new ArrayList<>();
+            if (!isBlank(section)) {
+                parts.add("Section " + section);
+            } else if (tagGeneric) {
+                parts.add("General");
+            }
+            if (!isBlank(instructor)) {
+                parts.add(instructor);
+            }
+            out.put(tc.getTcrid(), parts.isEmpty() ? null : String.join(" - ", parts));
+        }
+        return out;
+    }
+
+    /**
+     * Server-side check of the offerings posted by the browser (never trust a posted tcrid).
+     * CORE/PROJECT: must equal the offering resolved for the student's section.
+     * BACKLOG / GRADE-IMPROVEMENT / AUDIT: must be one of the active offerings of the course this term.
+     * No-op when sections are disabled. Throws IllegalArgumentException with a student-readable message.
+     */
+    private void validateOfferings(Long studentId, Long semesterId, List<CourseRegistrationDTO> dtos) {
+        if (!isSectionsEnabled() || dtos == null) {
+            return;
+        }
+        Long trmid = termOf(semesterId);
+        Long secid = sectionOf(studentId);
+        Set<Long> seenScrids = new HashSet<>();
+        for (CourseRegistrationDTO dto : dtos) {
+            if (Boolean.TRUE.equals(dto.getIsDrop()) || dto.getScrid() == null) {
+                continue;
+            }
+            boolean isNewRow = dto.getSrcid() == null;
+            if (!seenScrids.add(dto.getScrid())) {
+                throw new IllegalArgumentException("The same course was submitted more than once; choose one offering per course.");
+            }
+            if (!isNewRow) {
+                continue; // existing registrations keep the offering they were saved with
+            }
+            SemesterCourses sc = semesterCoursesRepo.findById(dto.getScrid()).orElse(null);
+            if (sc == null || !Objects.equals(sc.getScrstrid(), semesterId)
+                    && !RETAKE_TYPES.contains(String.valueOf(dto.getRegType()).toUpperCase())) {
+                throw new IllegalArgumentException("Invalid course selection (course " + dto.getScrid() + ").");
+            }
+            Long crsid = sc.getScrcrsid();
+            Long posted = dto.getScrtcrid();
+            String regType = isBlank(dto.getRegType()) ? "REGULAR" : dto.getRegType().toUpperCase();
+            if (posted == null) {
+                throw new IllegalArgumentException("No offering selected for course " + crsid
+                        + (RETAKE_TYPES.contains(regType) ? "." : " (none is available for your section)."));
+            }
+            if (RETAKE_TYPES.contains(regType)) {
+                if (!offeringResolver.retakePool(crsid, trmid).contains(posted)) {
+                    throw new IllegalArgumentException("The selected offering is not available for course " + crsid + " this term.");
+                }
+            } else {
+                Long expected = offeringResolver.resolve(crsid, trmid, secid, sc.getScrtcrid()).orElse(null);
+                if (!Objects.equals(expected, posted)) {
+                    throw new IllegalArgumentException("The offering for course " + crsid + " does not match your section.");
                 }
             }
         }
@@ -406,6 +619,7 @@ public class StudentRegistrationService {
             Long semesterId,
             List<CourseRegistrationDTO> courseDTOs,
             Long userId) {
+        validateOfferings(studentId, semesterId, courseDTOs);
         StudentRegistrations registration = getExistingRegistration(studentId, semesterId);
         if (registration == null) {
             registration = new StudentRegistrations();

@@ -484,7 +484,7 @@
                                 <input type="hidden" th:name="${'rows[' + idx.index + '].tcrid'}" th:value="${course.scrtcrid}">
                                 <span th:text="${course.courseCode}">CCODE</span>
                             </td>
-                            <td th:text="${course.courseTitle}">Title</td>
+                            <td><span th:text="${course.courseTitle}">Title</span><div class="small text-muted" th:if="${course.offeringLabel != null}" th:text="${course.offeringLabel}"></div></td>
                             <td th:text="${course.credits}">0</td>
                             <td th:text="${course.courseTypeCode}">CORE</td>
                             <td>
@@ -560,7 +560,7 @@
                                     <input type="hidden" th:name="${'rows[' + (idx.index + #lists.size(coreCourses)) + '].tcrid'}" th:value="${course.scrtcrid}">
                                     <span th:text="${course.courseCode}">CCODE</span>
                                 </td>
-                                <td th:text="${course.courseTitle}">Title</td>
+                                <td><span th:text="${course.courseTitle}">Title</span><div class="small text-muted" th:if="${course.offeringLabel != null}" th:text="${course.offeringLabel}"></div></td>
                                 <td th:text="${course.credits}">0</td>
                                 <td th:text="${course.courseTypeCode}">TYPE</td>
                                 <td>

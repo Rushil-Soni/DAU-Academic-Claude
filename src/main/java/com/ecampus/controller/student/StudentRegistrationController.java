@@ -150,7 +150,7 @@ public class StudentRegistrationController {
             || getTestingEditableSemesterIds().contains(strid);
         
         // Get CORE courses for this semester
-        List<CourseRegistrationDTO> coreCourses = registrationService.getCoreCoursesBySemester(strid);
+        List<CourseRegistrationDTO> coreCourses = registrationService.getCoreCoursesBySemester(strid, studentId);
         List<CourseRegistrationDTO> additionalCourses = List.of();
         
         // Check for existing registration
@@ -214,7 +214,7 @@ public class StudentRegistrationController {
         log.info("Additional courses load: username={}, resolvedStudentId={}, semesterId={}, backlogCount={}",
                 studentId, strid, backlogCourses.size());
         if (backlogCourses.isEmpty() && shouldUseBacklogTestingOverride(student)) {
-            backlogCourses = registrationService.getCoreCoursesBySemester(strid).stream()
+            backlogCourses = registrationService.getCoreCoursesBySemester(strid, studentId).stream()
                 .map(course -> {
                 course.setRegType("BACKLOG");
                 course.setIsDrop(false);
@@ -224,8 +224,8 @@ public class StudentRegistrationController {
         }
         List<CourseRegistrationDTO> gradeImprovementCourses = registrationService
             .getGradeImprovementCoursesForStudentBySemester(studentId, strid);
-        List<CourseRegistrationDTO> projectInternships = registrationService.getProjectInternshipCoursesBySemester(strid);
-            List<CourseRegistrationDTO> coreCourses = registrationService.getCoreCoursesBySemester(strid);
+        List<CourseRegistrationDTO> projectInternships = registrationService.getProjectInternshipCoursesBySemester(strid, studentId);
+            List<CourseRegistrationDTO> coreCourses = registrationService.getCoreCoursesBySemester(strid, studentId);
             List<CourseRegistrationDTO> preselectedAdditional = new ArrayList<>();
 
         StudentRegistrations existingReg = registrationService.getExistingRegistration(studentId, strid);
@@ -244,7 +244,7 @@ public class StudentRegistrationController {
 
             for (CourseRegistrationDTO row : backlogCourses) {
                 CourseRegistrationDTO reg = byScrid.get(row.getScrid());
-                if (reg != null) {
+                if (reg != null && registrationService.sameOffering(row, reg)) {
                     row.setSrcid(reg.getSrcid());
                     row.setRegType(reg.getRegType());
                     row.setRemarks(reg.getRemarks());
@@ -254,7 +254,7 @@ public class StudentRegistrationController {
 
             for (CourseRegistrationDTO row : projectInternships) {
                 CourseRegistrationDTO reg = byScrid.get(row.getScrid());
-                if (reg != null) {
+                if (reg != null && registrationService.sameOffering(row, reg)) {
                     row.setSrcid(reg.getSrcid());
                     row.setRegType(reg.getRegType());
                     row.setRemarks(reg.getRemarks());
@@ -264,13 +264,23 @@ public class StudentRegistrationController {
 
             for (CourseRegistrationDTO row : gradeImprovementCourses) {
                 CourseRegistrationDTO reg = byScrid.get(row.getScrid());
-                if (reg != null) {
+                if (reg != null && registrationService.sameOffering(row, reg)) {
                     row.setSrcid(reg.getSrcid());
                     row.setRegType(reg.getRegType());
                     row.setRemarks(reg.getRemarks());
                     row.setIsDrop(false);
                 }
             }
+        }
+
+        if (registrationService.isSectionsEnabled() && !preselectedAdditional.isEmpty()) {
+            // a course already registered in one offering must not be offered again in another
+            Set<Long> registeredScrids = preselectedAdditional.stream()
+                    .map(CourseRegistrationDTO::getScrid).filter(Objects::nonNull).collect(Collectors.toSet());
+            backlogCourses = new ArrayList<>(backlogCourses);
+            gradeImprovementCourses = new ArrayList<>(gradeImprovementCourses);
+            backlogCourses.removeIf(r -> r.getSrcid() == null && registeredScrids.contains(r.getScrid()));
+            gradeImprovementCourses.removeIf(r -> r.getSrcid() == null && registeredScrids.contains(r.getScrid()));
         }
 
         List<CourseRegistrationDTO> auditCourses = registrationService.getAuditCoursesForStudentBySemester(
@@ -336,7 +346,15 @@ public class StudentRegistrationController {
                 "One or more selected courses are missing term-course mapping. Please reselect and submit again.");
             return "redirect:/student/registration/additional?strid=" + strid;
         }
-        registrationService.saveAdditionalCourses(studentId, strid, additionalCourses, userId);
+        try {
+            registrationService.saveAdditionalCourses(studentId, strid, additionalCourses, userId);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/student/registration/additional?strid=" + strid;
+        } catch (OfferingResolver.AmbiguousOfferingException e) {
+            redirectAttributes.addFlashAttribute("error", "Your section's offering is ambiguous. Please contact the academic office.");
+            return "redirect:/student/registration/additional?strid=" + strid;
+        }
 
         redirectAttributes.addFlashAttribute("success", "Additional courses updated successfully.");
         return "redirect:/student/registration/edit?strid=" + strid;

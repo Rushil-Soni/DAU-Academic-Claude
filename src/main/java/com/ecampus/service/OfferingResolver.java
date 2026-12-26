@@ -71,4 +71,29 @@ public class OfferingResolver {
         }
         return Optional.of(best.get(0).getTcrid());
     }
+
+    /**
+     * Like {@link #resolve} but returns empty instead of throwing when the choice is ambiguous.
+     * Used to pre-select a default for retakes, where the student can choose anyway.
+     */
+    public Optional<Long> resolveQuietly(Long crsid, Long trmid, Long sectionId, Long legacyTcrid) {
+        try {
+            return resolve(crsid, trmid, sectionId, legacyTcrid);
+        } catch (AmbiguousOfferingException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Retake pool (backlog / grade improvement / audit): every active offering of the course in the term,
+     * regardless of which batch or section it was created for. The student's eligibility for the retake is
+     * checked elsewhere; this only answers "which offerings can they sit in". No admin step is needed.
+     * Returns empty when sections are disabled (callers then keep the legacy single offering).
+     */
+    public List<Long> retakePool(Long crsid, Long trmid) {
+        if (!sectionsEnabled) {
+            return List.of();
+        }
+        return repository.findAllActiveTermCourses(crsid, trmid).stream().map(ActiveTermCourse::getTcrid).toList();
+    }
 }
