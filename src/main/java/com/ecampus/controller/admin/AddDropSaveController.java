@@ -52,6 +52,7 @@ public class AddDropSaveController {
     }
     
     @PostMapping("/process")
+    @org.springframework.transaction.annotation.Transactional // all rows or none
     public String processExcel(@RequestParam("file") MultipartFile file, RedirectAttributes ra) {
 
         if (file.isEmpty()) {
@@ -141,7 +142,10 @@ public class AddDropSaveController {
 
         } catch (Exception e) {
             e.printStackTrace();
-            ra.addFlashAttribute("error", "Error processing Excel file: " + e.getMessage());
+            // the exception is handled here, so Spring would commit: mark the transaction for rollback explicitly
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            ra.addFlashAttribute("error", "Error processing Excel file: " + e.getMessage()
+                    + " NOTHING was saved; fix the file and upload it again.");
         }
 
         return "redirect:/admin/addDropSave";
