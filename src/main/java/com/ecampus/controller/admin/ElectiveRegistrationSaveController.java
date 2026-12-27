@@ -26,6 +26,9 @@ public class ElectiveRegistrationSaveController {
     private StudentsRepository studRepo;
 
     @Autowired
+    private com.ecampus.service.ElectiveAllocationHelper allocHelper;
+
+    @Autowired
     private TermsRepository termRepo;
 
     @Autowired
@@ -80,12 +83,11 @@ public class ElectiveRegistrationSaveController {
                 Long strid = semRepo.findSemByBchAndTrm(bchid,trmid);
                 StudentRegistrations stdReg = stdRegRepo.findByStudentIdAndSemesterId(stdid, strid);
 
-                List<Object[]> tcrctp = termCrsRepo.findForElectiveRegSave(bchid, trmid, crscode);
-                Object[] value = tcrctp.get(0);
+                Object[] value = allocHelper.pickOffering(stdid, bchid, trmid, crscode, row.getRowNum() + 1);
                 Long tcrid = ((Number) value[0]).longValue();
                 Long ctpid = ((Number) value[1]).longValue();
 
-                termCrsAvailableForRepo.incrementBookedCount(tcrid,bchid);
+                allocHelper.book(tcrid, bchid, row.getRowNum() + 1);
 
                 Long srcid = studRegCrsRepo.findMaxSrcId();
                 StudentRegistrationCourses src = new StudentRegistrationCourses();

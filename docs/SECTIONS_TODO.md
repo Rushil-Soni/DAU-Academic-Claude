@@ -288,7 +288,7 @@ Approach (differs from the first sketch, to keep the `sections.enabled=false` ro
 
 ---
 
-## 8. Phase 6 — electiveRegistration, addDrop, openRegistration, specifyOpenFor
+## 8. Phase 6 — electiveRegistration, addDrop, openRegistration, specifyOpenFor  (DONE, untested; see POST_IMPLEMENTATION_NOTES I)
 
 ### 6.1 openRegistration (`OpenRegistrationController`, `OpenAddDrop…`, `OpenDropOnly…`, `OpenElective…`, `OpenRegistrationService`)
 - [ ] **No code change** (D4). `registrationopenfor` stays `(term, batch, type)`.

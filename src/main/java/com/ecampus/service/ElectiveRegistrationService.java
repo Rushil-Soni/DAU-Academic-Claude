@@ -28,6 +28,9 @@ import com.ecampus.repository.TermCoursesRepository;
 @Service
 public class ElectiveRegistrationService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private OfferingResolver offeringResolver;
+
     private final StudentRegistrationService registrationService;
     private final SemestersRepository semestersRepo;
     private final RegistrationOpenForRepository registrationOpenForRepo;
@@ -64,7 +67,8 @@ public class ElectiveRegistrationService {
 
         validateRegistrationWindow(termId, batchId);
 
-        List<Object[]> courses = termCoursesRepo.findCoursesBySlot(termId, "ELECTIVE", batchId);
+        List<Object[]> courses = termCoursesRepo.findCoursesBySlot(termId, "ELECTIVE", batchId,
+                student.getStdsecid(), offeringResolver.isSectionsEnabled());
         List<String> electiveTypes = courses.stream()
                 .map(row -> (String) row[6])
                 .filter(Objects::nonNull)

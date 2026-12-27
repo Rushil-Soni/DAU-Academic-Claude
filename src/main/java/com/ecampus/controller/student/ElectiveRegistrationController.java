@@ -29,6 +29,9 @@ import com.ecampus.service.*;
 @Controller
 public class ElectiveRegistrationController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private OfferingResolver offeringResolver;
+
     @Autowired
     private UserRepository userRepo;
 
@@ -85,7 +88,8 @@ public class ElectiveRegistrationController {
             return "redirect:/student/dashboard";
         }
 
-        List<Object[]> results = termCoursesRepo.findCoursesBySlot(trmid, "ELECTIVE", st.getStdbchid());
+        List<Object[]> results = termCoursesRepo.findCoursesBySlot(trmid, "ELECTIVE", st.getStdbchid(),
+                st.getStdsecid(), offeringResolver.isSectionsEnabled());
         System.out.println("[ELECTIVE DEBUG] Total courses found: " + results.size());
         for(int i = 0; i < results.size(); i++) {
             Object[] row = results.get(i);

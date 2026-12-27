@@ -29,6 +29,9 @@ public class SpecifyOpenForService {
 
     @Autowired
     private TermsRepository TermsRepo;
+    @org.springframework.beans.factory.annotation.Autowired
+    private OfferingResolver offeringResolver;
+
 
     @Autowired
     private AcademicYearsRepository AcademicYearsRepo;
@@ -51,7 +54,9 @@ public class SpecifyOpenForService {
 
     @Transactional
     public void addTCAfromTCR(Long termId, Long BatchId){
-        List<Long> termCourseIds = TermCoursesRepo.getElectiveIdByTrmId(termId);
+        List<Long> termCourseIds = offeringResolver.isSectionsEnabled()
+                ? TermCoursesRepo.getElectiveIdByTrmIdForBatch(termId, BatchId)
+                : TermCoursesRepo.getElectiveIdByTrmId(termId);
 
         Long currtcaId = TermCourseAvailableForRepo.findMaxTcaid();
         for(Long tcid : termCourseIds){

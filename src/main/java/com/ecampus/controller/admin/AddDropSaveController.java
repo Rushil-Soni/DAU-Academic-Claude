@@ -26,6 +26,9 @@ public class AddDropSaveController {
     private StudentsRepository studRepo;
 
     @Autowired
+    private com.ecampus.service.ElectiveAllocationHelper allocHelper;
+
+    @Autowired
     private TermsRepository termRepo;
 
     @Autowired
@@ -86,13 +89,13 @@ public class AddDropSaveController {
                 System.out.println("Drop CourseID: "+dropcrscode);
 
                 if(!dropcrscode.equals("")){
-                    List<Object[]> droptcrctp = termCrsRepo.findForElectiveRegSave(bchid, trmid, dropcrscode);
+                    Object[] dropValue = allocHelper.pickOffering(stdid, bchid, trmid, dropcrscode, row.getRowNum() + 1);
                     System.out.println("DropCheck1");
-                    Object[] value = droptcrctp.get(0);
+                    Object[] value = dropValue;
                     System.out.println("DropCheck2");
                     Long tcrid = ((Number) value[0]).longValue();
 
-                    termCrsAvailableForRepo.decrementBookedCount(tcrid,bchid);
+                    allocHelper.release(tcrid, bchid, row.getRowNum() + 1);
 
                     StudentRegistrationCourses src = studRegCrsRepo.findBySrgidTcrid(stdReg.getSrgid(),tcrid);
                     src.setSrcstatus("DROPPED");
@@ -104,13 +107,12 @@ public class AddDropSaveController {
                     System.out.println("bchid: "+bchid);
                     System.out.println("trmid: "+trmid);
                     System.out.println("addcrscode: "+addcrscode);
-                    List<Object[]> addtcrctp = termCrsRepo.findForElectiveRegSave(bchid, trmid, addcrscode);
-                    Object[] value = addtcrctp.get(0);
+                    Object[] value = allocHelper.pickOffering(stdid, bchid, trmid, addcrscode, row.getRowNum() + 1);
                     System.out.println("AddCheck2");
                     Long tcrid = ((Number) value[0]).longValue();
                     Long ctpid = ((Number) value[1]).longValue();
 
-                    termCrsAvailableForRepo.incrementBookedCount(tcrid,bchid);
+                    allocHelper.book(tcrid, bchid, row.getRowNum() + 1);
 
                     Long srcid = studRegCrsRepo.findMaxSrcId();
                     StudentRegistrationCourses src = new StudentRegistrationCourses();

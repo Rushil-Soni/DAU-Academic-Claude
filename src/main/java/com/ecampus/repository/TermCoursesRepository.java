@@ -205,6 +205,17 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
     @Query(value = "SELECT tcr.tcrid FROM ec2.termcourses tcr WHERE tcr.tcrtrmid = :tcrtrmid AND tcr.crstype = 'ELECTIVE'", nativeQuery = true)
     List<Long> getElectiveIdByTrmId(@Param("tcrtrmid") Long tcrtrmid);
 
+    /**
+     * Elective offerings of the term that may be opened for a batch: generic ones, plus ones linked to a section of
+     * THAT batch. Offerings linked only to other batches' sections are excluded. (Batch level is a superset on
+     * purpose; the per-student override rule is applied when the student lists courses.)
+     */
+    @Query(value = "SELECT tcr.tcrid FROM ec2.termcourses tcr WHERE tcr.tcrtrmid = :trmid AND tcr.crstype = 'ELECTIVE' " +
+        "AND (NOT EXISTS (SELECT 1 FROM ec2.termcoursesections x WHERE x.tcstcrid = tcr.tcrid) " +
+        "  OR EXISTS (SELECT 1 FROM ec2.termcoursesections x JOIN ec2.batchsections b ON b.secid = x.tcssecid " +
+        "              WHERE x.tcstcrid = tcr.tcrid AND b.secbchid = :bchid))", nativeQuery = true)
+    List<Long> getElectiveIdByTrmIdForBatch(@Param("trmid") Long trmid, @Param("bchid") Long bchid);
+
     @Query(value = "SELECT tc.tcrid, tc.tcrcrsid, c.crsname, c.crscode, " +
        "CONCAT(c.crslectures, '-', c.crstutorials, '-', c.crspracticals, '-', c.crscreditpoints) as ltpc, " +
        "tc.tcrfacultyid, tca.tcaelectivetype, tc.tcrslot " +
@@ -214,9 +225,10 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
        "WHERE tc.tcrtrmid = :trmid " +
        "AND tc.crstype = :crstype AND tc.tcrslot IS NOT NULL " +
        "AND tca.tcabchid = :bchid " +
-       "AND tca.tcaelectivetype IS NOT NULL " +
+       "AND tca.tcaelectivetype IS NOT NULL " + SectionSql.VISIBLE_TO_SECTION +
        "ORDER BY tca.tcaelectivetype, c.crsname", nativeQuery = true)
-    List<Object[]> findCoursesBySlot(@Param("trmid") Long trmid, @Param("crstype") String crstype, @Param("bchid") Long bchid);
+    List<Object[]> findCoursesBySlot(@Param("trmid") Long trmid, @Param("crstype") String crstype, @Param("bchid") Long bchid,
+                                     @Param("secid") Long secid, @Param("sectionsOn") Boolean sectionsOn);
 
 
     @Query(value = "SELECT c.crscode, c.crsname, c.crscreditpoints, tc.tcrslot " +
@@ -226,8 +238,9 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
                 "AND tc.crstype = 'ELECTIVE' AND tc.tcrslot IS NOT NULL", nativeQuery = true)
     List<Object[]> findElectiveCoursesByTerm(@Param("termId") Long termId);
 
-    @Query(value = "select tcr.tcrid,tca.ctpid from ec2.termcourses tcr join ec2.courses crs on tcr.tcrcrsid=crs.crsid join ec2.termcourseavailablefor tca on tca.tcatcrid=tcr.tcrid where tca.tcabchid=:bchid and tcr.tcrtrmid=:trmid and crs.crscode=:crscode", nativeQuery = true)
-    List<Object[]> findForElectiveRegSave(@Param("bchid") Long bchid, @Param("trmid") Long trmid, @Param("crscode") String crscode);
+    @Query(value = "select tc.tcrid,tca.ctpid from ec2.termcourses tc join ec2.courses crs on tc.tcrcrsid=crs.crsid join ec2.termcourseavailablefor tca on tca.tcatcrid=tc.tcrid where tca.tcabchid=:bchid and tc.tcrtrmid=:trmid and crs.crscode=:crscode " + SectionSql.VISIBLE_TO_SECTION + "order by tc.tcrid", nativeQuery = true)
+    List<Object[]> findForElectiveRegSave(@Param("bchid") Long bchid, @Param("trmid") Long trmid, @Param("crscode") String crscode,
+                                          @Param("secid") Long secid, @Param("sectionsOn") Boolean sectionsOn);
 
     @Query(value = "select crs.crscode,crs.crsname,CONCAT(crs.crslectures, '-', crs.crstutorials, '-', crs.crspracticals, '-', crs.crscreditpoints) as ltpc,tcr.tcrid from ec2.termcourses tcr join ec2.courses crs on tcr.tcrcrsid=crs.crsid where tcr.tcrid in (:tcrids)", nativeQuery = true)
     List<Object[]> findCrsByListTcrids(@Param("tcrids") List<Long> tcrids);

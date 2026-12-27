@@ -27,6 +27,9 @@ import com.ecampus.service.*;
 @Controller
 public class AddDropController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private OfferingResolver offeringResolver;
+
     @Autowired
     private UserRepository userRepo;
 
@@ -89,7 +92,8 @@ public class AddDropController {
         StudentRegistrations stdReg = stdRegRepo.findByStudentIdAndSemesterId(studentId, strid);
 
         List<Long> electRegistered = stdRegCrsRepo.findElectivesForStud(stdReg.getSrgid());
-        List<Long> remainingCrs = trmCrsAvailableForRepo.findByTrmAndBch(trmid,st.getStdbchid());
+        List<Long> remainingCrs = trmCrsAvailableForRepo.findByTrmAndBch(trmid, st.getStdbchid(),
+                st.getStdsecid(), offeringResolver.isSectionsEnabled());
         remainingCrs.removeAll(electRegistered);
 
         List<Object[]> canDrop = trmCrsRepo.findCrsByListTcrids(electRegistered);

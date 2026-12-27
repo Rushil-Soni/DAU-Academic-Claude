@@ -36,8 +36,9 @@ public interface TermCourseAvailableForRepository extends JpaRepository<TermCour
     @Query(value = "SELECT * FROM ec2.termcourseavailablefor tca WHERE tca.tcatcrid = :tcrid AND tca.tcabchid = :bchid", nativeQuery = true)
     TermCourseAvailableFor findByTcridAndBchid(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
 
-    @Query(value = "select tca.tcatcrid from ec2.termcourseavailablefor tca join ec2.termcourses tc on tca.tcatcrid=tc.tcrid where tca.tcabchid=:bchid and tc.tcrtrmid=:trmid and tc.tcrslot is not null and tca.tcaelectivetype is not null", nativeQuery = true)
-    List<Long> findByTrmAndBch(@Param("trmid") Long trmid, @Param("bchid") Long bchid);
+    @Query(value = "select tca.tcatcrid from ec2.termcourseavailablefor tca join ec2.termcourses tc on tca.tcatcrid=tc.tcrid where tca.tcabchid=:bchid and tc.tcrtrmid=:trmid and tc.tcrslot is not null and tca.tcaelectivetype is not null " + SectionSql.VISIBLE_TO_SECTION, nativeQuery = true)
+    List<Long> findByTrmAndBch(@Param("trmid") Long trmid, @Param("bchid") Long bchid,
+                               @Param("secid") Long secid, @Param("sectionsOn") Boolean sectionsOn);
 
     @Query(value = "select crs.crscode,sum(tca.tca_seats-tca.tca_booked) from ec2.termcourseavailablefor tca join ec2.termcourses tc on tca.tcatcrid=tc.tcrid join ec2.courses crs on tc.tcrcrsid=crs.crsid where tc.tcrtrmid=78 and tca.tcaelectivetype is not null and tc.tcrslot is not null group by tca.tcatcrid,crs.crscode", nativeQuery = true)
     List<Object[]> getForAddDrop();
@@ -46,12 +47,12 @@ public interface TermCourseAvailableForRepository extends JpaRepository<TermCour
     @Transactional
     @Query("UPDATE TermCourseAvailableFor t SET t.tca_booked = t.tca_booked + 1 " + 
         "WHERE t.tcatcrid = :tcrid AND t.tcabchid = :bchid")
-    void incrementBookedCount(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
+    int incrementBookedCount(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
 
     @Modifying
     @Transactional
     @Query("UPDATE TermCourseAvailableFor t SET t.tca_booked = t.tca_booked - 1 " + 
         "WHERE t.tcatcrid = :tcrid AND t.tcabchid = :bchid")
-    void decrementBookedCount(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
+    int decrementBookedCount(@Param("tcrid") Long tcrid, @Param("bchid") Long bchid);
     
 }
