@@ -24,7 +24,7 @@
                         <h4 class="mb-0">Upload Student Data</h4>
                     </div>
                     <div class="card-body p-4">
-                        <form th:action="@{/admin/electiveRegistrationSave/process}" method="post" enctype="multipart/form-data">
+                        <form th:if="${pending == null}" th:action="@{/admin/electiveRegistrationSave/process}" method="post" enctype="multipart/form-data">
                             
                             <div class="mb-3">
                                 <label for="formFile" class="form-label fw-bold">Select Excel File (.xlsx or .xls)</label>
@@ -37,6 +37,50 @@
                                 </button>
                             </div>
                         </form>
+
+                        
+                        <!-- Stored upload that stopped with errors: survives closing the browser -->
+                        <div th:if="${pending != null}" class="alert alert-warning mt-3">
+                            <h5 class="alert-heading">Unresolved upload</h5>
+                            <p class="mb-1"><b th:text="${pending.fileName}">file.xlsx</b>, uploaded
+                                <span th:text="${#temporals.format(pending.createdAt, 'dd MMM yyyy HH:mm')}"></span>.
+                                <span th:if="${pending.failed}"><b>Nothing from this file has been saved.</b></span>
+                                <span th:if="${pending.interrupted}"><b>Processing was interrupted; nothing from this file has been saved.</b></span></p>
+                            <div th:if="${!pending.errors.isEmpty()}">
+                                <p class="mb-1">Problems found (<span th:text="${pending.errors.size()}">0</span>):</p>
+                                <ul class="small" style="max-height:220px; overflow:auto;">
+                                    <li th:each="e : ${pending.errors}" th:text="${e}"></li>
+                                </ul>
+                            </div>
+                            <hr>
+                            <p class="small mb-2"><b>Options:</b> fix the file and upload it again (discard this one first), or force it.</p>
+                            <form th:if="${pending.failed or pending.interrupted}" th:action="@{/admin/electiveRegistrationSave/force}" method="post" class="border border-danger rounded p-2 mb-2">
+                                <input type="hidden" name="id" th:value="${pending.id}">
+                                <p class="text-danger small mb-1"><b>Force upload (admin override)</b></p>
+                                <ul class="small text-danger mb-2">
+                                    <li>Every row WITHOUT a problem is saved immediately (seat counts and registrations change).</li>
+                                    <li>Rows WITH a problem are skipped and will NOT be retried; you must handle them by hand.</li>
+                                    <li>This cannot be undone and cannot be run a second time.</li>
+                                </ul>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="confirm" value="yes" id="confirmForce" required>
+                                    <label class="form-check-label small" for="confirmForce">I understand the problem rows will be skipped and the rest saved.</label>
+                                </div>
+                                <button type="submit" class="btn btn-danger btn-sm"
+                                        onclick="return confirm('Force upload: rows without problems will be saved now and rows with problems skipped. Continue?');">Force upload</button>
+                            </form>
+                            <form th:action="@{/admin/electiveRegistrationSave/discard}" method="post"
+                                  onsubmit="return confirm('Discard this stored upload? Nothing from it has been saved.');">
+                                <input type="hidden" name="id" th:value="${pending.id}">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Discard this upload</button>
+                            </form>
+                        </div>
+
+                        <div th:if="${pending == null and lastDone != null and lastDone.forced}" class="alert alert-info mt-3 small">
+                            <b>Last forced upload</b> (<span th:text="${lastDone.fileName}"></span>):
+                            <span th:text="${lastDone.appliedRows}">0</span> row(s) saved, <span th:text="${lastDone.skippedRows}">0</span> skipped:
+                            <ul class="mb-0"><li th:each="e : ${lastDone.errors}" th:text="${e}"></li></ul>
+                        </div>
 
                         <div th:if="${success}" class="alert alert-success mt-3" th:text="${success}"></div>
                         <div th:if="${error}" class="alert alert-danger mt-3" th:text="${error}"></div>

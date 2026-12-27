@@ -107,3 +107,13 @@ Owner preference: keep the original **session-variable approach** (`CRSID`, `TRM
 - **Student elective preferences / add-drop POST:** the posted tcrids are still not validated against the visible list (existing behaviour; preferences only, the admin allocation is the authoritative step). Left as a follow-up.
 - **Deliberately unchanged (owner rule, section 1.5):** `getForAddDrop` still hardcodes term 78, and `getSemNoByBchTrm` still compares `"Autumn"` with `==`.
 - Electives cannot be linked to sections from the admin screen (D3), so in practice the predicate only matters if data is linked by hand.
+
+### I.1 Allocation uploads: all-or-nothing, stored failures, admin override
+
+- **SQL to run first:** `docs/migrations/002_pending_uploads.sql` (table `ec2.pendinguploads` + sequence; rollback script alongside; uncomment the GRANT lines if the app uses a different DB user). Without it the two upload pages fail.
+- **Normal upload** (`AllocationUploadService`, used by `ElectiveRegistrationSaveController` and `AddDropSaveController`): the file is stored first, then processed as ONE transaction. Every bad row is collected and reported (not just the first); if there is any, everything is rolled back and nothing is saved. Blank rows are ignored. Students not found or without a registration for the current semester are reported per row instead of crashing.
+- **Stored result:** the file and its error list stay in `pendinguploads` with status FAILED, so the page shows them again after the browser was closed or the admin logs in later. Only one unresolved upload per type can exist: the upload form is hidden until it is discarded or forced. If the server dies mid-run the upload shows as "interrupted" (nothing was saved) and can be discarded or forced.
+- **Force upload (override):** the button appears only while a stored upload is FAILED/interrupted, inside a red warning box with a required confirmation checkbox and a browser confirm. Each row then runs in its own transaction: good rows are saved, bad rows are skipped and listed (also shown on the page afterwards as "Last forced upload"). It cannot be repeated (status becomes DONE), so seats cannot be double-booked.
+- **Discard** drops the stored file; nothing was saved by it.
+- **Not tested** (see the testing note above). Things to try: upload with one bad course code (expect nothing saved, error list, force button), close the browser and reopen the page (error list still there), force (good rows saved, skipped rows listed, no second force possible), discard.
+- Unchanged from the original code: created-by is the hardcoded `3809` on the registration rows these uploads create; the term is `findMaxTrmid()`.
