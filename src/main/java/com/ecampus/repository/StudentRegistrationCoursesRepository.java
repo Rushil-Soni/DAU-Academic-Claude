@@ -51,7 +51,8 @@ public interface StudentRegistrationCoursesRepository extends JpaRepository<Stud
             )) AS studentName,
             src.srctype,
             src.srcstatus,
-            srg.srgregdate
+            srg.srgregdate,
+            (SELECT b.secname FROM ec2.batchsections b WHERE b.secid = s.stdsecid) AS sectionName
         FROM ec2.studentregistrationcourses src
         JOIN ec2.studentregistrations srg
           ON srg.srgid = src.srcsrgid

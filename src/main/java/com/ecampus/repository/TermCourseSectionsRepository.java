@@ -80,4 +80,32 @@ public interface TermCourseSectionsRepository extends JpaRepository<TermCourseSe
     @Modifying
     @Query(value = "DELETE FROM ec2.termcoursecredits WHERE tcctcrid = :tcrid", nativeQuery = true)
     int deleteCredits(@Param("tcrid") Long tcrid);
+
+    /**
+     * One row per offering: {tcrid, "2023: A, B; 2024: C"}. Aggregated in SQL, so an offering linked to several
+     * sections can never produce duplicate rows when its label is attached to a list.
+     */
+    @Query(value = """
+        SELECT q.tcstcrid, STRING_AGG(q.lbl, '; ' ORDER BY q.bchname)
+        FROM (
+            SELECT x.tcstcrid, b.bchname,
+                   b.bchname || ': ' || STRING_AGG(s.secname, ', ' ORDER BY s.secname) AS lbl
+            FROM ec2.termcoursesections x
+            JOIN ec2.batchsections s ON s.secid = x.tcssecid
+            JOIN ec2.batches b ON b.bchid = s.secbchid
+            WHERE x.tcstcrid IN (:tcrids)
+            GROUP BY x.tcstcrid, b.bchname
+        ) q
+        GROUP BY q.tcstcrid
+        """, nativeQuery = true)
+    List<Object[]> findSectionLabels(@Param("tcrids") java.util.Collection<Long> tcrids);
+
+    /** Of the given offerings, those whose course has more than one ACTIVE offering in the same term. */
+    @Query(value = """
+        SELECT tc.tcrid FROM ec2.termcourses tc
+        WHERE tc.tcrid IN (:tcrids)
+          AND (SELECT COUNT(*) FROM ec2.termcourses t2
+                WHERE t2.tcrcrsid = tc.tcrcrsid AND t2.tcrtrmid = tc.tcrtrmid AND t2.tcrrowstate > 0) > 1
+        """, nativeQuery = true)
+    List<Long> findTcridsWithSiblingOfferings(@Param("tcrids") java.util.Collection<Long> tcrids);
 }

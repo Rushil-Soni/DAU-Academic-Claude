@@ -29,7 +29,7 @@ public interface GradeModRequestsRepository extends JpaRepository<GradeModReques
                      "r.gmdReqId, c.crscode, c.crsname, " +
                      "CONCAT(c.crscode, ' - ', c.crsname, ', ', t.trmname, ' ', ay.ayrname), " +
                      "(SELECT wt.remarks FROM WorkTrail wt WHERE wt.workId = r.gmdReqId AND wt.nodeNumber = 1), " +
-                     "r.gmdApprovalStatus, r.gmdCreatedAt) " +
+                     "r.gmdApprovalStatus, r.gmdCreatedAt, r.gmdTcrId) " +
                      "FROM GradeModRequests r " +
                      "JOIN TermCourses tc ON r.gmdTcrId = tc.tcrid " +
                      "JOIN Courses c ON tc.tcrcrsid = c.crsid " +
@@ -46,7 +46,7 @@ public interface GradeModRequestsRepository extends JpaRepository<GradeModReques
                      "(SELECT wt.remarks FROM WorkTrail wt WHERE wt.workId = r.gmdReqId AND wt.nodeNumber = " +
                      "(CASE r.gmdApprovalStatus WHEN 'Approved' THEN 2 WHEN 'Rejected by Registrar' THEN 2 ELSE 1 END)), "
                      +
-                     "r.gmdApprovalStatus, r.gmdCreatedAt) " +
+                     "r.gmdApprovalStatus, r.gmdCreatedAt, r.gmdTcrId) " +
                      "FROM GradeModRequests r " +
                      "JOIN TermCourses tc ON r.gmdTcrId = tc.tcrid " +
                      "JOIN Courses c ON tc.tcrcrsid = c.crsid " +
@@ -59,7 +59,7 @@ public interface GradeModRequestsRepository extends JpaRepository<GradeModReques
        @Query("SELECT new com.ecampus.dto.GradeModAdminSummaryDTO(" +
                      "r.gmdReqId, u.univId, u.ufullname, " +
                      "CONCAT(c.crscode, ' - ', c.crsname, ', ', t.trmname, ' ', ay.ayrname), " +
-                     "r.gmdCreatedAt, r.gmdApprovalStatus, r.gmdReqDesc, '' ) " + // supply empty deanRemarks
+                     "r.gmdCreatedAt, r.gmdApprovalStatus, r.gmdReqDesc, '', r.gmdTcrId) " + // supply empty deanRemarks
                      "FROM GradeModRequests r " +
                      "JOIN Users u ON r.gmdCreatedBy = u.uid " +
                      "JOIN TermCourses tc ON r.gmdTcrId = tc.tcrid " +
@@ -73,7 +73,7 @@ public interface GradeModRequestsRepository extends JpaRepository<GradeModReques
        "r.gmdReqId, u.univId, u.ufullname, " +
        "CONCAT(c.crscode, ' - ', c.crsname, ', ', t.trmname, ' ', ay.ayrname), " +
        "r.gmdCreatedAt, r.gmdApprovalStatus, r.gmdReqDesc, " +
-       "(SELECT wt.remarks FROM WorkTrail wt WHERE wt.workId = r.gmdReqId AND wt.nodeNumber = 1)) " +
+       "(SELECT wt.remarks FROM WorkTrail wt WHERE wt.workId = r.gmdReqId AND wt.nodeNumber = 1), r.gmdTcrId) " +
        "FROM GradeModRequests r " +
        "JOIN Users u ON r.gmdCreatedBy = u.uid " +
        "JOIN TermCourses tc ON r.gmdTcrId = tc.tcrid " +

@@ -534,6 +534,19 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
+    public Map<String, Long> getCourseRollupDistribution(Long tcrid, Long examTypeId) {
+        Map<String, Long> out = new TreeMap<>();
+        TermCourses tc = termCoursesRepository.findById(tcrid).orElse(null);
+        if (tc == null) {
+            return out;
+        }
+        for (Object[] row : egcrstt1Repository.countGradesByCourseAndTerm(tc.getTcrcrsid(), tc.getTcrtrmid(), examTypeId)) {
+            out.put(String.valueOf(row[0]), ((Number) row[1]).longValue());
+        }
+        return out;
+    }
+
+    @Override
     public String getTermName(Long termId) {
         return termsRepository.findById(termId).map(term -> term.getTrmname()).orElse("Unknown Term");
     }

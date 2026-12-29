@@ -68,6 +68,7 @@
           <span th:text="${course.course.crscode}"></span>
           -
           <span th:text="${course.course.crsname}"></span>
+          <span th:text="${offeringSuffixes != null ? offeringSuffixes[course.tcrid] : null}"></span>
           (
           <span
             th:text="${studentCounts[course.tcrid] != null
@@ -140,6 +141,7 @@
               <span th:text="${course.course.crscode}"></span>
               -
               <span th:text="${course.course.crsname}"></span>
+          <span th:text="${offeringSuffixes != null ? offeringSuffixes[course.tcrid] : null}"></span>
               (
               <span
                 th:text="${previousStudentCounts[course.tcrid] != null 

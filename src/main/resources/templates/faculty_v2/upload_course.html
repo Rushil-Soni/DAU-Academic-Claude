@@ -116,7 +116,7 @@
                     <option th:each="course : ${courses}"
                             th:value="${course.tcrid}"
                             th:data-code="${course.course.crscode}"
-                            th:text="${course.course.crsname} + ' (' + ${course.course.crscode} + ')'">
+                            th:text="${course.course.crsname} + ' (' + ${course.course.crscode} + ')' + (${offeringSuffixes != null and offeringSuffixes[course.tcrid] != null} ? ${offeringSuffixes[course.tcrid]} : '')">
                     </option>
                 </select>
                 <small class="form-text text-muted" th:if="${currentTerm}">

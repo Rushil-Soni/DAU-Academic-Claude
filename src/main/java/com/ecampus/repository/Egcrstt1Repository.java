@@ -40,4 +40,27 @@ public interface Egcrstt1Repository extends JpaRepository<Egcrstt1, Egcrstt1Id> 
     List<Long> findUploadedTcridList(@Param("tcrIds") List<Long> tcrIds,
             @Param("examTypeId") Long examTypeId);
 
+
+    /**
+     * Course-level rollup across all offerings (sections) of one course in one term.
+     * Joined to termcourses on tcrid (the grade's offering), then grouped by (course, term, grade):
+     * only ACTIVE offerings (tcrrowstate > 0) and ACTIVE grade rows (row_st > 0) are counted, so retired or
+     * merged offerings cannot inflate the numbers.
+     */
+    @Query(value = """
+            SELECT g.grad_lt, COUNT(*)
+            FROM ec2.egcrstt1 e
+            JOIN ec2.termcourses tc ON tc.tcrid = e.tcrid
+            JOIN ec2.eggradm1 g ON g.grad_id = e.obtgr_id
+            WHERE tc.tcrcrsid = :crsid
+              AND tc.tcrtrmid = :trmid
+              AND tc.tcrrowstate > 0
+              AND e.examtype_id = :examTypeId
+              AND e.row_st > '0'
+              AND e.obtgr_id IS NOT NULL
+              AND g.grad_lt IN ('AA','AB','BB','BC','CC','CD','DD','F','I')
+            GROUP BY tc.tcrcrsid, tc.tcrtrmid, g.grad_lt
+            """, nativeQuery = true)
+    List<Object[]> countGradesByCourseAndTerm(@Param("crsid") Long crsid,
+            @Param("trmid") Long trmid, @Param("examTypeId") Long examTypeId);
 }

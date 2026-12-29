@@ -63,7 +63,7 @@
               <option
                 th:each="c : ${courses}"
                 th:value="${c.tcrid}"
-                th:text="${c.course.crscode + ' - ' + c.course.crsname}"
+                th:text="${c.course.crscode + ' - ' + c.course.crsname + (offeringSuffixes != null and offeringSuffixes[c.tcrid] != null ? offeringSuffixes[c.tcrid] : '')}"
                 th:selected="${selectedTcrid == c.tcrid}"
               ></option>
             </select>
@@ -88,6 +88,29 @@
               <tr th:each="entry : ${gradeStats.entrySet()}">
                 <td th:text="${entry.key}"></td>
                 <td th:text="${entry.value}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Course rollup: only when the course has several offerings (sections) this term -->
+        <div th:if="${rollup != null}" style="margin-top: 24px">
+          <div class="report-header">
+            <h3>Course total (all sections / offerings this term)</h3>
+          </div>
+          <table class="grade-table">
+            <thead>
+              <tr>
+                <th>Grade</th>
+                <th th:each="l : ${rollupLabels}" th:text="${l}"></th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="g : ${rollupGrades}">
+                <td th:text="${g}"></td>
+                <td th:each="m : ${rollupPerOffering}" th:text="${m[g] != null ? m[g] : 0}"></td>
+                <td><b th:text="${rollup[g] != null ? rollup[g] : 0}"></b></td>
               </tr>
             </tbody>
           </table>

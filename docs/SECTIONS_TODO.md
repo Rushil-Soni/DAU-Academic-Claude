@@ -315,7 +315,7 @@ Both read an Excel with `(student id, crscode)` and call `findForElectiveRegSave
 
 ---
 
-## 9. Phase 7 — grade, gradeMod, gradeModRequest, adminGrade (faculty side)
+## 9. Phase 7 — grade, gradeMod, gradeModRequest, adminGrade (faculty side)  (DONE, untested; see POST_IMPLEMENTATION_NOTES J)
 
 Everything already writes/reads by `tcrid`; Phase 1 removed the `(crsid, trmid)` lookups. What is left:
 
@@ -325,10 +325,10 @@ Everything already writes/reads by `tcrid`; Phase 1 removed the `(crsid, trmid)`
 | `/faculty/registrations` (`course_registrations.html`) | Add section column per student. |
 | `/grades/upload*` + CSV (`validateCsvGrades`, `saveOrUpdateGrades`) | No logic change. Add a test: a section B student in section A's CSV is reported "not registered". |
 | `/grades/view`, `/update`, `/reviseIGrade`, `/chart-data` | Done in Phase 1; show section in the page header. |
-| Grade statistics (`grade_statistics.html`) | Dropdown label `code - name` becomes `code - name (Section A)`; add a **course-level rollup** across sections (D5): aggregate `egcrstt1` joined to `termcourses` on `(crsid, trmid)`. |
+| Grade statistics (`grade_statistics.html`) | Dropdown label `code - name` becomes `code - name (Section A)`; add a **course-level rollup** across sections (D5): join `egcrstt1` to `termcourses` on `tcrid` (the grade's offering), then group by `(tc.tcrcrsid, tc.tcrtrmid, grade)`; count only `tc.tcrrowstate > 0` and active grade rows (`row_st > 0`) so retired or merged offerings cannot inflate the totals. |
 | `GradeModRequestController` / `createGradeModificationRequest` | Phase 1.2–1.4. |
-| Faculty status pages (`faculty-pending`, `faculty-completed`, `faculty-request-details`) and `GradeModificationService.getFormattedCourseInfo` | Course label → `CODE - Name, Term Year — Section A (Instructor)`. |
-| `GradeModRequestsRepository` (`findPendingByFaculty`, `findCompletedByFaculty`, `findRequestsForDean`, `findRequestsForRegistrar`) and `GradeModSummaryDTO`/`GradeModAdminSummaryDTO` | Add section and instructor columns so two requests for the same course are distinguishable. |
+| Faculty status pages (`faculty-pending`, `faculty-completed`, `faculty-request-details`) and `GradeModificationService.getFormattedCourseInfo` | Course label → `CODE - Name, Term Year — Section 2023: A, B`; generic offerings omit the section part (or show `— General` when the course has several offerings that term); the instructor is added only when it is needed to tell offerings apart; never prints `null`. |
+| `GradeModRequestsRepository` (`findPendingByFaculty`, `findCompletedByFaculty`, `findRequestsForDean`, `findRequestsForRegistrar`) and `GradeModSummaryDTO`/`GradeModAdminSummaryDTO` | Attach the offering label (aggregated per `tcrid`, never a row-multiplying join) so two requests for the same course are distinguishable. |
 | Dean / registrar screens (`grademodadmin/*`) | Show the new label. The approval itself writes `egcrstt1` by `(tcrid, stdid)`, so it is section-safe as is. |
 | `/faculty/uploadCourseFile` | File name per offering (Phase 1.5). |
 | SPI/CPI and result queries | No change (they join by `tcrid`). Confirm `termcoursecredits` (0.2). |

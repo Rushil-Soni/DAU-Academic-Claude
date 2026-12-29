@@ -29,6 +29,7 @@ import com.ecampus.repository.TermsRepository;
 import com.ecampus.repository.UserRepository;
 import com.ecampus.service.FileService;
 import com.ecampus.service.GradeService;
+import com.ecampus.service.OfferingLabelService;
 import com.ecampus.service.GlobalConstantsService;
 import com.ecampus.session.SessionConstants;
 import com.ecampus.util.LoggedUser;
@@ -62,6 +63,9 @@ public class FacultyDashboardController {
 
     @Autowired
     private FileService fileService;
+
+    @Autowired
+    private OfferingLabelService offeringLabelService;
 
     @GetMapping("/dashboard")
     public String showCurrentSemesterCourses(Model model, HttpSession session) {
@@ -128,6 +132,11 @@ public class FacultyDashboardController {
         model.addAttribute("gradeStatusMap", gradeStatusMap);
         model.addAttribute("prevGradeStatusMap", previousGradeStatusMap);
 
+        // section label per offering (empty for generic offerings)
+        List<Long> labelIds = new ArrayList<>(termCourses.stream().map(TermCourses::getTcrid).toList());
+        previousCoursesByTerm.values().forEach(l -> l.forEach(tc -> labelIds.add(tc.getTcrid())));
+        model.addAttribute("offeringSuffixes", offeringLabelService.suffixes(labelIds, false));
+
         return "faculty_v2/dashboard";
     }
 
@@ -190,8 +199,11 @@ public class FacultyDashboardController {
         // Terms latestTerm = termsRepository.findLatestMinusThree(0);
         Terms latestTerm = termsRepository.findById(35L).orElse(null);
         if (latestTerm != null) {
-            model.addAttribute("courses",
-                    termCoursesRepository.findFacultyCoursesInTerm(latestTerm.getTrmid(), faculty.getUID()));
+            List<TermCourses> facultyCourses =
+                    termCoursesRepository.findFacultyCoursesInTerm(latestTerm.getTrmid(), faculty.getUID());
+            model.addAttribute("courses", facultyCourses);
+            model.addAttribute("offeringSuffixes", offeringLabelService.suffixes(
+                    facultyCourses.stream().map(TermCourses::getTcrid).toList(), false));
         }
 
         if (tcrid != null) {
@@ -199,11 +211,45 @@ public class FacultyDashboardController {
                 model.addAttribute("gradeStats",
                         gradeService.getGradeDistribution(tcrid, 1L));
                 model.addAttribute("selectedTcrid", tcrid);
-                model.addAttribute("courseName", tc.getCourse().getCrsname());
+                model.addAttribute("courseName", tc.getCourse().getCrsname()
+                        + offeringLabelService.suffix(tcrid, false));
+                addCourseRollup(model, tc);
             });
         }
 
         return "faculty_v2/grade_statistics";
+    }
+
+    /**
+     * Course-level rollup (D5): when the course has several active offerings in this term, show the grade counts of
+     * each offering side by side plus the total over all of them. The total comes from one query joined to
+     * termcourses on tcrid and grouped by (course, term, grade), counting active offerings and active grade rows only.
+     */
+    private void addCourseRollup(Model model, TermCourses selected) {
+        List<TermCourses> siblings = termCoursesRepository.findByTcrtrmidOrderByTcrid(selected.getTcrtrmid()).stream()
+                .filter(t -> t.getTcrcrsid().equals(selected.getTcrcrsid()))
+                .filter(t -> t.getTcrrowstate() != null && t.getTcrrowstate() > 0)
+                .toList();
+        if (siblings.size() < 2) {
+            return;
+        }
+        Map<Long, String> suffixes = offeringLabelService.suffixes(siblings.stream().map(TermCourses::getTcrid).toList(), true);
+        List<String> labels = new ArrayList<>();
+        List<Map<String, Long>> perOffering = new ArrayList<>();
+        java.util.TreeSet<String> gradeKeys = new java.util.TreeSet<>();
+        for (TermCourses sib : siblings) {
+            String label = suffixes.getOrDefault(sib.getTcrid(), "").replaceFirst("^\\s*\\u2014\\s*", "").trim();
+            labels.add(label.isEmpty() ? "Offering " + sib.getTcrid() : label);
+            Map<String, Long> dist = gradeService.getGradeDistribution(sib.getTcrid(), 1L);
+            perOffering.add(dist);
+            gradeKeys.addAll(dist.keySet());
+        }
+        Map<String, Long> rollup = gradeService.getCourseRollupDistribution(selected.getTcrid(), 1L);
+        gradeKeys.addAll(rollup.keySet());
+        model.addAttribute("rollup", rollup);
+        model.addAttribute("rollupLabels", labels);
+        model.addAttribute("rollupPerOffering", perOffering);
+        model.addAttribute("rollupGrades", gradeKeys);
     }
 
     @GetMapping("/registrations")
@@ -228,6 +274,7 @@ public class FacultyDashboardController {
         }
 
         model.addAttribute("course", course);
+        model.addAttribute("offeringSuffix", offeringLabelService.suffix(tcrid, false));
         List<?> registeredStudents = studentRegistrationCoursesRepository.findRegisteredStudentsByTcrid(tcrid);
         if (registeredStudents == null || registeredStudents.isEmpty()) {
             model.addAttribute("warning", "No registered students found for this course.");
@@ -255,10 +302,14 @@ public class FacultyDashboardController {
 
         List<Map<String, Object>> result = new ArrayList<>();
 
-        for (TermCourses tc : termCoursesRepository.findFacultyCoursesInTerm(term.getTrmid(), faculty.getUID())) {
+        List<TermCourses> pastCourses = termCoursesRepository.findFacultyCoursesInTerm(term.getTrmid(), faculty.getUID());
+        Map<Long, String> pastSuffixes = offeringLabelService.suffixes(
+                pastCourses.stream().map(TermCourses::getTcrid).toList(), false);
+        for (TermCourses tc : pastCourses) {
             Map<String, Object> map = new HashMap<>();
             map.put("id", tc.getTcrid());
-            map.put("name", tc.getCourse().getCrsname() + " (" + tc.getCourse().getCrscode() + ")");
+            map.put("name", tc.getCourse().getCrsname() + " (" + tc.getCourse().getCrscode() + ")"
+                    + pastSuffixes.getOrDefault(tc.getTcrid(), ""));
             result.add(map);
         }
 
@@ -324,8 +375,11 @@ public class FacultyDashboardController {
             return "faculty_v2/upload_course";
         }
 
-        model.addAttribute("courses",
-                termCoursesRepository.findFacultyCoursesInTerm(latestTerm.getTrmid(), faculty.getUID()));
+        List<TermCourses> uploadCourses =
+                termCoursesRepository.findFacultyCoursesInTerm(latestTerm.getTrmid(), faculty.getUID());
+        model.addAttribute("courses", uploadCourses);
+        model.addAttribute("offeringSuffixes", offeringLabelService.suffixes(
+                uploadCourses.stream().map(TermCourses::getTcrid).toList(), false));
         model.addAttribute("currentTerm", latestTerm);
         model.addAttribute("academicYear", latestTerm.getAcademicYear());
 

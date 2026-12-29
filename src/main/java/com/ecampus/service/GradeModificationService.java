@@ -26,14 +26,17 @@ public class GradeModificationService {
     private WorkTrailRepository workTrailRepository;
 
     @Autowired
+    private OfferingLabelService offeringLabelService;
+
+    @Autowired
     private Egcrstt1Repository egcrstt1Repository; // for updating grade
 
     public List<GradeModSummaryDTO> getPendingRequestsForFaculty(Long facultyId) {
-        return repository.findPendingByFaculty(facultyId);
+        return decorateSummaries(repository.findPendingByFaculty(facultyId));
     }
 
     public List<GradeModSummaryDTO> getCompletedRequestsForFaculty(Long facultyId) {
-        return repository.findCompletedByFaculty(facultyId);
+        return decorateSummaries(repository.findCompletedByFaculty(facultyId));
     }
 
     // Fetches the specific student details for a request
@@ -47,20 +50,45 @@ public class GradeModificationService {
                 .orElseThrow(() -> new RuntimeException("Grade Modification Request not found with ID: " + requestId));
     }
 
+    // One label lookup per list (aggregated per offering in SQL), so a multi-section offering never duplicates a row.
+    private List<GradeModSummaryDTO> decorateSummaries(List<GradeModSummaryDTO> list) {
+        java.util.Map<Long, String> suffixes = offeringLabelService.suffixes(
+                list.stream().map(d -> d.getTcrId() == null ? null : d.getTcrId().longValue()).toList(), false);
+        for (GradeModSummaryDTO d : list) {
+            String suffix = d.getTcrId() == null ? "" : suffixes.getOrDefault(d.getTcrId().longValue(), "");
+            d.setOfferingSuffix(suffix);
+            d.setFullCourseInfo(d.getFullCourseInfo() + suffix);
+        }
+        return list;
+    }
+
+    // Dean / registrar lists already show the requesting faculty, so only the section part is added.
+    private List<GradeModAdminSummaryDTO> decorateAdmin(List<GradeModAdminSummaryDTO> list) {
+        java.util.Map<Long, String> suffixes = offeringLabelService.suffixes(
+                list.stream().map(d -> d.getTcrId() == null ? null : d.getTcrId().longValue()).toList(), false);
+        for (GradeModAdminSummaryDTO d : list) {
+            if (d.getTcrId() != null) {
+                d.setCourseInfo(d.getCourseInfo() + suffixes.getOrDefault(d.getTcrId().longValue(), ""));
+            }
+        }
+        return list;
+    }
+
     public String getFormattedCourseInfo(Integer tcrId) {
         // Fetching the TermCourse entity using the ID from the request header
         return termCoursesRepository.findById(tcrId.longValue())
-                .map(tc -> String.format("%s - %s, %s %s",
+                .map(tc -> String.format("%s - %s, %s %s%s",
                         tc.getCourse().getCrscode(),
                         tc.getCourse().getCrsname(),
                         tc.getTerms().getTrmname(),
-                        tc.getTerms().getAcademicYear().getAyrname()))
+                        tc.getTerms().getAcademicYear().getAyrname(),
+                        offeringLabelService.suffix(tc.getTcrid(), false)))
                 .orElse("Unknown Course Details");
     }
 
     // Fetches all requests that are currently at the 'Pending Dean Approval' stage
     public List<GradeModAdminSummaryDTO> getRequestsForDean() {
-        return repository.findRequestsForDean();
+        return decorateAdmin(repository.findRequestsForDean());
     }
 
     @Transactional
@@ -96,7 +124,7 @@ public class GradeModificationService {
     }
 
     public List<GradeModAdminSummaryDTO> getRequestsForRegistrar() {
-        return repository.findRequestsForRegistrar();
+        return decorateAdmin(repository.findRequestsForRegistrar());
     }
 
     @Transactional

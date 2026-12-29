@@ -15,6 +15,9 @@ public interface GradeService {
 
     Map<String, Long> getGradeDistribution(Long tcrid, Long examTypeId);
 
+    /** Grade counts of the whole course in the term of this offering (all sections / offerings together). */
+    Map<String, Long> getCourseRollupDistribution(Long tcrid, Long examTypeId);
+
     List<StudentGradeDTO> getStudentGrades(Long tcrid, Long examTypeId, List<String> selectedGrades);
 
     void saveOrUpdateGrades(List<StudentGradeDTO> gradesList, Long tcrid, Long examTypeId);

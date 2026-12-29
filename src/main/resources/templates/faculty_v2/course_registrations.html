@@ -23,6 +23,7 @@
           <h2>
             <span th:text="${course.course.crsname}">Course Name</span>
             (<span th:text="${course.course.crscode}">CODE</span>)
+            <span th:text="${offeringSuffix}"></span>
           </h2>
         </div>
 
@@ -54,6 +55,7 @@
                 <th>Registration Type</th>
                 <th>Status</th>
                 <th>Registration Date</th>
+                <th>Section</th>
               </tr>
             </thead>
             <tbody>
@@ -64,6 +66,7 @@
                 <td th:text="${student[3] != null ? student[3] : '-'}">REGULAR</td>
                 <td th:text="${student[4] != null ? student[4] : '-'}">ACTIVE</td>
                 <td th:text="${student[5] != null ? student[5] : '-'}">2026-01-01</td>
+                <td th:text="${student.length > 6 and student[6] != null ? student[6] : '-'}">A</td>
               </tr>
             </tbody>
           </table>
