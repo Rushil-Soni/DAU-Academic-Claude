@@ -68,6 +68,8 @@
           <span th:text="${course.course.crscode}"></span>
           -
           <span th:text="${course.course.crsname}"></span>
+          <span th:if="${sectionLabels != null and sectionLabels[course.tcrid] != null}"
+                th:text="'— ' + ${sectionLabels[course.tcrid]}"></span>
           (
           <span
             th:text="${studentCounts[course.tcrid] != null

@@ -60,6 +60,10 @@ public class StudentRegistrationCourses {
     @Column(name = "orig_ctpid")
     private Long origCtpid;
 
+    /** Section the student sits in for this course (null = legacy / unsectioned). */
+    @Column(name = "section", length = 2)
+    private String section;
+
     @Column(name = "curr_ctpid")
     private Long currCtpid;
 
@@ -122,4 +126,7 @@ public class StudentRegistrationCourses {
 
     public CourseTypes getOriginalCourseType() { return originalCourseType; }
     public CourseTypes getCurrentCourseType() { return currentCourseType; }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
 }

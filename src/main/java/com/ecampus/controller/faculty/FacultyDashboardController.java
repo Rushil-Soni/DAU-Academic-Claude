@@ -27,6 +27,7 @@ import com.ecampus.repository.StudentRegistrationCoursesRepository;
 import com.ecampus.repository.TermCoursesRepository;
 import com.ecampus.repository.TermsRepository;
 import com.ecampus.repository.UserRepository;
+import com.ecampus.service.FacultyScope;
 import com.ecampus.service.FileService;
 import com.ecampus.service.GradeService;
 import com.ecampus.service.GlobalConstantsService;
@@ -56,6 +57,9 @@ public class FacultyDashboardController {
 
     @Autowired
     private GradeService gradeService;
+
+    @Autowired
+    private FacultyScope facultyScope;
 
     @Autowired
     private GlobalConstantsService globalConstantsService;
@@ -93,8 +97,7 @@ public class FacultyDashboardController {
         Map<Long, Boolean> previousGradeStatusMap = new HashMap<>();
 
         for (Terms previousTerm : previousTermsToShow) {
-            List<TermCourses> courses = termCoursesRepository.findFacultyCoursesInTerm(
-                    previousTerm.getTrmid(), faculty.getUID());
+            List<TermCourses> courses = facultyCourses(previousTerm.getTrmid(), faculty.getUID());
 
             if (!courses.isEmpty()) {
                 previousCoursesByTerm.put(previousTerm.getTrmname(), courses);
@@ -106,19 +109,20 @@ public class FacultyDashboardController {
             fillGradeStatuses(courseList, previousGradeStatusMap);
         }
 
-        List<TermCourses> termCourses = termCoursesRepository.findFacultyCoursesInTerm(
-                latestTerm.getTrmid(), faculty.getUID());
+        List<TermCourses> termCourses = facultyCourses(latestTerm.getTrmid(), faculty.getUID());
 
         Map<Long, Long> studentCounts = new HashMap<>();
         Map<Long, Boolean> gradeStatusMap = new HashMap<>();
 
         fillStudentCounts(termCourses, studentCounts);
+        Map<Long, String> sectionLabels = sectionLabels(termCourses, faculty.getUID(), studentCounts);
         fillGradeStatuses(termCourses, gradeStatusMap);
 
         model.addAttribute("faculty", facultyView(faculty));
         model.addAttribute("latestTerm", latestTerm);
         model.addAttribute("termCourses", termCourses);
         model.addAttribute("studentCounts", studentCounts);
+        model.addAttribute("sectionLabels", sectionLabels);
         model.addAttribute("previousTerms", previousTermsToShow);
         model.addAttribute("previousTermNames", previousTermsToShow.stream()
                 .map(Terms::getTrmname)
@@ -191,14 +195,26 @@ public class FacultyDashboardController {
         Terms latestTerm = termsRepository.findById(35L).orElse(null);
         if (latestTerm != null) {
             model.addAttribute("courses",
-                    termCoursesRepository.findFacultyCoursesInTerm(latestTerm.getTrmid(), faculty.getUID()));
+                    facultyCourses(latestTerm.getTrmid(), faculty.getUID()));
         }
 
-        if (tcrid != null) {
-            termCoursesRepository.findById(tcrid).ifPresent(tc -> {
+        final Long selected = (tcrid != null && !facultyScope.isOwner(tcrid, faculty)) ? null : tcrid;
+        if (tcrid != null && selected == null) {
+            model.addAttribute("error", "You do not have permission to view statistics for this course.");
+        }
+
+        if (selected != null) {
+            termCoursesRepository.findById(selected).ifPresent(tc -> {
+                // own sections (what this faculty member teaches) and, when sectioned, the whole course
                 model.addAttribute("gradeStats",
-                        gradeService.getGradeDistribution(tcrid, 1L));
-                model.addAttribute("selectedTcrid", tcrid);
+                        gradeService.getGradeDistribution(selected, 1L));
+                Set<String> mine = facultyScope.sectionsTaught(selected, faculty.getUID());
+                if (!mine.isEmpty()) {
+                    model.addAttribute("sectionsTaught", String.join(", ", mine));
+                    model.addAttribute("courseGradeStats",
+                            gradeService.getCourseGradeDistribution(selected, 1L));
+                }
+                model.addAttribute("selectedTcrid", selected);
                 model.addAttribute("courseName", tc.getCourse().getCrsname());
             });
         }
@@ -222,13 +238,20 @@ public class FacultyDashboardController {
             return "faculty_v2/course_registrations";
         }
 
-        if (course.getTcrfacultyid() != null && !course.getTcrfacultyid().equals(faculty.getUID())) {
+        if (course.getTcrfacultyid() != null && !facultyScope.isOwner(tcrid, faculty)) {
             model.addAttribute("error", "You do not have permission to view registrations for this course.");
             return "faculty_v2/course_registrations";
         }
 
         model.addAttribute("course", course);
-        List<?> registeredStudents = studentRegistrationCoursesRepository.findRegisteredStudentsByTcrid(tcrid);
+        List<Object[]> registeredStudents = studentRegistrationCoursesRepository.findRegisteredStudentsByTcrid(tcrid);
+        Set<String> allowedIds = facultyScope.allowedStudentIds(tcrid);
+        if (allowedIds != null && registeredStudents != null) {
+            // row[1] = stdinstid; faculty see only the students of the sections they teach
+            registeredStudents = registeredStudents.stream()
+                    .filter(r -> allowedIds.contains(String.valueOf(r[1])))
+                    .collect(Collectors.toList());
+        }
         if (registeredStudents == null || registeredStudents.isEmpty()) {
             model.addAttribute("warning", "No registered students found for this course.");
         }
@@ -444,5 +467,35 @@ public class FacultyDashboardController {
         for (TermCourses tc : courses) {
             target.put(tc.getTcrid(), uploadedTcrIds.contains(tc.getTcrid()));
         }
+    }
+
+    /** Offerings a faculty member teaches in a term; includes sectioned offerings when sections are enabled. */
+    private List<TermCourses> facultyCourses(Long trmid, Long facultyId) {
+        return facultyScope.isSectionsEnabled()
+                ? termCoursesRepository.findFacultyCoursesInTermWithSections(trmid, facultyId)
+                : termCoursesRepository.findFacultyCoursesInTerm(trmid, facultyId);
+    }
+
+    /**
+     * One card per offering: lists the sections this person teaches ("Section A, B") and, for a person who
+     * teaches only some sections, replaces the whole-course student count by the count of those sections.
+     */
+    private Map<Long, String> sectionLabels(List<TermCourses> courses, Long facultyId, Map<Long, Long> studentCounts) {
+        Map<Long, String> labels = new HashMap<>();
+        if (!facultyScope.isSectionsEnabled()) {
+            return labels;
+        }
+        for (TermCourses tc : courses) {
+            Set<String> mine = facultyScope.sectionsTaught(tc.getTcrid(), facultyId);
+            if (mine.isEmpty() || mine.contains("X")) {
+                continue;
+            }
+            labels.put(tc.getTcrid(), "Section " + String.join(", ", mine));
+            Set<String> ids = facultyScope.allowedStudentIds(tc.getTcrid());
+            if (ids != null) {
+                studentCounts.put(tc.getTcrid(), (long) ids.size());
+            }
+        }
+        return labels;
     }
 }

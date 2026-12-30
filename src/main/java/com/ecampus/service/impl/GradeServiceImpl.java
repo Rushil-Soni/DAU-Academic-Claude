@@ -40,6 +40,7 @@ import com.ecampus.repository.TermCoursesRepository;
 import com.ecampus.repository.TermsRepository;
 import com.ecampus.repository.WorkTrailRepository;
 import com.ecampus.service.GradeModificationService;
+import com.ecampus.service.FacultyScope;
 import com.ecampus.service.GradeService;
 
 import jakarta.persistence.EntityManager;
@@ -49,6 +50,9 @@ import jakarta.transaction.Transactional;
 
 @Service
 public class GradeServiceImpl implements GradeService {
+
+    @Autowired
+    private FacultyScope facultyScope;
 
     @Autowired
     private Eggradm1Repository eggradm1Repository;
@@ -97,6 +101,12 @@ public class GradeServiceImpl implements GradeService {
 
     @Override
     public List<StudentGradeDTO> getStudentGrades(Long tcrid, Long examTypeId,
+            List<String> selectedGrades) {
+        return applyFacultyScope(tcrid, loadStudentGrades(tcrid, examTypeId, selectedGrades));
+    }
+
+    /** All students of the offering, regardless of the viewer's sections. */
+    private List<StudentGradeDTO> loadStudentGrades(Long tcrid, Long examTypeId,
             List<String> selectedGrades) {
         if (tcrid == null) {
             return new ArrayList<>();
@@ -158,16 +168,25 @@ public class GradeServiceImpl implements GradeService {
         return grades;
     }
 
+    /** Faculty who teach only some sections of an offering see only the students of those sections. */
+    private List<StudentGradeDTO> applyFacultyScope(Long tcrid, List<StudentGradeDTO> list) {
+        Set<String> allowed = facultyScope.allowedStudentIds(tcrid);
+        if (allowed == null) {
+            return list;
+        }
+        return list.stream().filter(d -> allowed.contains(d.getStudentId())).collect(Collectors.toList());
+    }
+
     @Override
     public List<StudentGradeDTO> getRegisteredStudentsForCourse(Long tcrid) {
         if (tcrid == null) {
             return new ArrayList<>();
         }
 
-        return studentRegistrationCoursesRepository.findRegisteredStudentsForGradeUpload(tcrid)
+        return applyFacultyScope(tcrid, studentRegistrationCoursesRepository.findRegisteredStudentsForGradeUpload(tcrid)
                 .stream()
                 .map(this::toStudentGradeDTO)
-                .toList();
+                .collect(Collectors.toList()));
     }
 
     private StudentGradeDTO toStudentGradeDTO(RegisteredStudentGradeProjection row) {
@@ -529,6 +548,13 @@ public class GradeServiceImpl implements GradeService {
             return new HashMap<>();
         }
         return grades.stream()
+                .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
+                .collect(Collectors.groupingBy(StudentGradeDTO::getGrade, TreeMap::new, Collectors.counting()));
+    }
+
+    @Override
+    public Map<String, Long> getCourseGradeDistribution(Long tcrid, Long examTypeId) {
+        return loadStudentGrades(tcrid, examTypeId, List.of("AA", "AB", "BB", "BC", "CC", "CD", "DD", "F", "I")).stream()
                 .filter(dto -> dto.getGrade() != null && !"NULL".equalsIgnoreCase(dto.getGrade()))
                 .collect(Collectors.groupingBy(StudentGradeDTO::getGrade, TreeMap::new, Collectors.counting()));
     }

@@ -22,3 +22,7 @@ Applied verbatim; the app never alters it. Rollback: `001_sections_v2_rollback.s
 
 ## 4. Change log
 - Phase 0: branch `sections-v2` from `eff54f0`; migrations and docs added; `.gitignore` allows `docs/migrations/*.sql`.
+- Phase 1/2 (partial): grade-by-`tcrid` refactor ported (commits `dcdc029`, `f470dd9` of the old branch). New entities/columns (`TermCourseSections`, `Students.sectionInstitute/sectionProgram`, `StudentRegistrationCourses.section`, `TermCourseAvailableFor.section`). `FacultyScope` service: ownership check on `/grades/view|upload-options|upload|update`, `/faculty/registrations`, `/faculty/grade-statistics`; students filtered to the faculty's sections (grade lists, upload validation, modification requests, registrations list); dashboard shows sectioned offerings with "— Section A, B"; statistics show own sections plus the whole course. **NOT TESTED.**
+  - Registrations with a null section on a sectioned offering are visible to every faculty member of that offering (otherwise nobody could grade them).
+  - **The migration `001_sections_v2.sql` must be applied before running this build**, because the entities map the new columns (even with `sections.enabled=false`).
+  - Set `sections.enabled=true` in `application.properties` to turn on section scoping, dashboard sections; default is off (legacy behaviour).

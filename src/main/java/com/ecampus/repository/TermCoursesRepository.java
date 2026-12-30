@@ -1,6 +1,7 @@
 package com.ecampus.repository;
 
 import com.ecampus.model.DropdownItem;
+import com.ecampus.model.TermCourseSections;
 import com.ecampus.model.TermCourses;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.Modifying;
@@ -104,6 +105,18 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
             "AND t.tcrrowstate > 0 " +
             "ORDER BY t.course.crsid")
     List<TermCourses> findFacultyCoursesInTerm(
+            @Param("trmid") Long trmid,
+            @Param("facultyId") Long facultyId
+    );
+
+    /** As above, plus offerings where the faculty teaches a section (termcourses_sections). */
+    @Query("SELECT t FROM TermCourses t " +
+            "WHERE t.term.trmid = :trmid " +
+            "AND (t.tcrfacultyid = :facultyId " +
+            "     OR t.tcrid IN (SELECT s.tcrid FROM TermCourseSections s WHERE s.tcrfacultyid = :facultyId)) " +
+            "AND t.tcrrowstate > 0 " +
+            "ORDER BY t.course.crsid")
+    List<TermCourses> findFacultyCoursesInTermWithSections(
             @Param("trmid") Long trmid,
             @Param("facultyId") Long facultyId
     );

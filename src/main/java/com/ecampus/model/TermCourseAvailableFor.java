@@ -50,6 +50,10 @@ public class TermCourseAvailableFor {
     @Column(name = "tca_booked")
     private Long tca_booked;
 
+    /** 'X' = open to all sections of the batch; 'A', 'B', ... = that section only. */
+    @Column(name = "section", length = 2)
+    private String section = "X";
+
     /* =======================
        Relationships
        ======================= */
@@ -203,4 +207,7 @@ public class TermCourseAvailableFor {
     public CourseTypes getCourseType() {
         return courseType;
     }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
 }

@@ -15,6 +15,9 @@ public interface GradeService {
 
     Map<String, Long> getGradeDistribution(Long tcrid, Long examTypeId);
 
+    /** Whole-course distribution, ignoring the faculty section scope. */
+    Map<String, Long> getCourseGradeDistribution(Long tcrid, Long examTypeId);
+
     List<StudentGradeDTO> getStudentGrades(Long tcrid, Long examTypeId, List<String> selectedGrades);
 
     void saveOrUpdateGrades(List<StudentGradeDTO> gradesList, Long tcrid, Long examTypeId);

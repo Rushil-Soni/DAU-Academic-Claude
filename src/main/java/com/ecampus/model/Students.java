@@ -96,6 +96,14 @@ public class Students {
     @Column(name = "stdbchid", insertable = false, updatable = false)
     private Long stdbchid;
 
+    /** Section letter for institute-wide courses (null = not assigned). 'X' is reserved and never stored here. */
+    @Column(name = "section_institute", length = 2)
+    private String sectionInstitute;
+
+    /** Section letter for the programme's own courses (null = not assigned). */
+    @Column(name = "section_program", length = 2)
+    private String sectionProgram;
+
     @Column(name = "CURRADRID")
     private Long currAdrId;
 
@@ -223,4 +231,9 @@ public class Students {
     public String getStdbldgrp() { return stdbldgrp; }
     public void setStdbldgrp(String stdbldgrp) { this.stdbldgrp = stdbldgrp; }
 
+
+    public String getSectionInstitute() { return sectionInstitute; }
+    public void setSectionInstitute(String sectionInstitute) { this.sectionInstitute = sectionInstitute; }
+    public String getSectionProgram() { return sectionProgram; }
+    public void setSectionProgram(String sectionProgram) { this.sectionProgram = sectionProgram; }
 }

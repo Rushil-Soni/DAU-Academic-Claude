@@ -51,10 +51,13 @@ public class GradeController {
     @Autowired
     private TermCoursesRepository termCourseRepository;
 
+    @Autowired
+    private com.ecampus.service.FacultyScope facultyScope;
+
     @GetMapping("/view")
     public String viewGrades(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             return resolveDashboardRedirect(session);
         }
 
@@ -75,7 +78,10 @@ public class GradeController {
     }
 
     @GetMapping("/upload-options")
-    public String showUploadOptions(@RequestParam Long tcrid, ModelMap model) {
+    public String showUploadOptions(@RequestParam Long tcrid, HttpSession session, ModelMap model) {
+        if (!facultyScope.isOwner(tcrid, session)) {
+            return resolveDashboardRedirect(session);
+        }
         model.addAttribute("tcrid", tcrid);
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
         if (tc != null) {
@@ -93,7 +99,7 @@ public class GradeController {
 
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
 
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             redirectAttributes.addFlashAttribute("error", "Invalid course selected.");
             return resolveDashboardRedirect(session);
         }
@@ -282,7 +288,7 @@ public class GradeController {
     @GetMapping("/update")
     public String prepareUpdate(@RequestParam Long tcrid, HttpSession session) {
         TermCourses tc = termCourseRepository.findById(tcrid).orElse(null);
-        if (tc == null) {
+        if (tc == null || !facultyScope.isOwner(tcrid, session)) {
             return resolveDashboardRedirect(session);
         }
 
