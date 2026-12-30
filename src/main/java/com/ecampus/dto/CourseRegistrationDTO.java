@@ -20,6 +20,9 @@ public class CourseRegistrationDTO {
     private String regType;                // Registration type (REGULAR/BACKLOG/GRADE-IMPROVEMENT/AUDIT)
     private String remarks;                // Registration remarks
     private Boolean isDrop;                // Mark for dropping
+    private String section;                // Section of the offering the student sits in (null = unsectioned)
+    private String sectionLabel;           // Display text: "Section A - Dr X - Slot 2 - CEP102"
+    private String sectionError;           // Why the student cannot register (no matching section)
     
     // Getters and Setters
     public Long getSrcid() { return srcid; }
@@ -60,4 +63,11 @@ public class CourseRegistrationDTO {
     
     public Boolean getIsDrop() { return isDrop; }
     public void setIsDrop(Boolean isDrop) { this.isDrop = isDrop; }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
+    public String getSectionLabel() { return sectionLabel; }
+    public void setSectionLabel(String sectionLabel) { this.sectionLabel = sectionLabel; }
+    public String getSectionError() { return sectionError; }
+    public void setSectionError(String sectionError) { this.sectionError = sectionError; }
 }

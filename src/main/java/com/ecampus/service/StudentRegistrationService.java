@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -31,6 +32,9 @@ import com.ecampus.repository.StudentsRepository;
 public class StudentRegistrationService {
     @Autowired
     private StudentsRepository studentRepo;
+
+    @Autowired
+    private SectionResolver sectionResolver;
 
     @Autowired
     private SemestersRepository semesterRepo;
@@ -320,6 +324,7 @@ public class StudentRegistrationService {
                         ? regType
                         : remarks;
                 regCourse.setSrctype(regType);
+                regCourse.setSection(sectionForNewRow(studentRepo.findById(studentId).orElse(null), dto, regType));
                 regCourse.setSrcscrid(dto.getScrid());
                 regCourse.setSrcstatus("ACTIVE");
                 regCourse.setSrcfield1(normalizedRemarks);
@@ -329,8 +334,20 @@ public class StudentRegistrationService {
                 regCourse.setSrccreatedat(LocalDateTime.now());
                 regCourse.setSrcrowstate(1L);
                 registrationCoursesRepo.save(regCourse);
-            } else if (dto.getCtpid() != null) {
+            } else if (dto.getCtpid() != null || dto.getSection() != null) {
                 for (StudentRegistrationCourses existing : existingRows) {
+                    if (sectionResolver.isEnabled() && dto.getSection() != null
+                            && !REGULAR_TYPES.contains(String.valueOf(existing.getSrctype()).toUpperCase())) {
+                        SectionResolver.Resolution r = sectionResolver.resolveChoice(
+                                studentRepo.findById(studentId).orElse(null), existing.getSrctcrid(), existing.getOrigCtpid(), dto.getSection());
+                        if (!r.ok()) {
+                            throw new IllegalStateException(r.error());
+                        }
+                        if (r.sectioned() && !Objects.equals(r.section(), existing.getSection())) {
+                            existing.setSection(r.section());
+                            registrationCoursesRepo.save(existing);
+                        }
+                    }
                     boolean needsUpdate = existing.getOrigCtpid() == null || existing.getCurrCtpid() == null;
                     if (needsUpdate) {
                         if (existing.getOrigCtpid() == null) {
@@ -445,7 +462,9 @@ public class StudentRegistrationService {
                 regCourse.setSrcid(getNextSrcId());
                 regCourse.setSrcsrgid(savedRegistration.getSrgid());
                 regCourse.setSrctcrid(courseDTO.getScrtcrid());
-                regCourse.setSrctype(isBlank(courseDTO.getRegType()) ? "REGULAR" : courseDTO.getRegType());
+                String newType = isBlank(courseDTO.getRegType()) ? "REGULAR" : courseDTO.getRegType();
+                regCourse.setSrctype(newType);
+                regCourse.setSection(sectionForNewRow(studentRepo.findById(studentId).orElse(null), courseDTO, newType));
                 regCourse.setSrcscrid(courseDTO.getScrid());
                 regCourse.setSrcstatus("ACTIVE");
                 regCourse.setSrcfield1(courseDTO.getRemarks());
@@ -468,5 +487,82 @@ public class StudentRegistrationService {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private static final Set<String> REGULAR_TYPES = Set.of("REGULAR", "PROJECT");
+
+    /**
+     * Fills section / sectionLabel / sectionError of core and project rows (the student's own section),
+     * showing the stored section for rows that are already registered.
+     */
+    public void annotateRegularSections(Students student, List<CourseRegistrationDTO> rows) {
+        if (!sectionResolver.isEnabled() || rows == null) {
+            return;
+        }
+        for (CourseRegistrationDTO dto : rows) {
+            if (dto.getScrtcrid() == null) {
+                continue;
+            }
+            SectionResolver.Resolution r = sectionResolver.resolve(student, dto.getScrtcrid(), dto.getCtpid());
+            String stored = dto.getSrcid() == null ? null
+                    : registrationCoursesRepo.findBySrcid(dto.getSrcid()).map(StudentRegistrationCourses::getSection).orElse(null);
+            dto.setSection(stored != null ? stored : r.section());
+            dto.setSectionError(stored != null ? null : r.error());
+            if (dto.getSection() != null) {
+                dto.setSectionLabel(sectionResolver.labelFor(dto.getScrtcrid(), dto.getSection()));
+            }
+        }
+    }
+
+    /** Resolved section for a new row; throws a student-readable message when none is possible. */
+    private String sectionForNewRow(Students student, CourseRegistrationDTO dto, String regType) {
+        SectionResolver.Resolution r = REGULAR_TYPES.contains(regType.toUpperCase())
+                ? sectionResolver.resolve(student, dto.getScrtcrid(), dto.getCtpid())
+                : sectionResolver.resolveChoice(student, dto.getScrtcrid(), dto.getCtpid(), dto.getSection());
+        if (!r.ok()) {
+            throw new IllegalStateException((dto.getCourseCode() != null ? dto.getCourseCode() + ": " : "") + r.error());
+        }
+        return r.section();
+    }
+
+    /**
+     * Section drop-downs for backlog / grade-improvement / project / audit courses whose offering has sections.
+     * Pre-selected: the stored section (already registered) or the student's own section.
+     */
+    @SafeVarargs
+    public final List<com.ecampus.dto.RetakeSectionChoice> buildRetakeChoices(
+            Students student, List<CourseRegistrationDTO>... lists) {
+        List<com.ecampus.dto.RetakeSectionChoice> out = new ArrayList<>();
+        if (!sectionResolver.isEnabled()) {
+            return out;
+        }
+        Set<Long> seen = new HashSet<>();
+        for (List<CourseRegistrationDTO> list : lists) {
+            if (list == null) {
+                continue;
+            }
+            for (CourseRegistrationDTO dto : list) {
+                Long tcrid = dto.getScrtcrid();
+                if (tcrid == null || !seen.add(tcrid)) {
+                    continue;
+                }
+                List<com.ecampus.model.TermCourseSections> rows = sectionResolver.rows(tcrid);
+                if (rows.isEmpty()) {
+                    continue;
+                }
+                String stored = dto.getSrcid() == null ? null
+                        : registrationCoursesRepo.findBySrcid(dto.getSrcid()).map(StudentRegistrationCourses::getSection).orElse(null);
+                String selected = stored;
+                if (selected == null) {
+                    SectionResolver.Resolution own = sectionResolver.resolve(student, tcrid, dto.getCtpid());
+                    selected = own.ok() ? own.section() : null;
+                }
+                List<com.ecampus.dto.RetakeSectionChoice.Option> opts = rows.stream()
+                        .map(r -> new com.ecampus.dto.RetakeSectionChoice.Option(r.getSection(), sectionResolver.label(r)))
+                        .collect(Collectors.toList());
+                out.add(new com.ecampus.dto.RetakeSectionChoice(tcrid, dto.getCourseCode(), dto.getCourseTitle(), opts, selected));
+            }
+        }
+        return out;
     }
 }

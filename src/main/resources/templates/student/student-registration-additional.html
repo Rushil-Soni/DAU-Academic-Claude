@@ -345,6 +345,19 @@
     </div>
     <div class="px-2 pb-1">
             <form th:action="@{/student/registration/additional/save}" method="post" id="additional-courses-form">
+        <div th:if="${retakeChoices != null and !retakeChoices.isEmpty()}" class="card mb-3 p-3">
+            <strong>Section for each course</strong>
+            <p class="small text-muted mb-2">Choose the section you will attend for courses that are offered in sections.</p>
+            <div th:each="c : ${retakeChoices}" class="mb-2">
+                <label class="me-2" th:text="${c.courseCode + ' - ' + c.courseTitle}"></label>
+                <select class="form-select form-select-sm d-inline-block w-auto" th:name="${'secpref_' + c.tcrid}">
+                    <option th:if="${c.selected == null}" value="">-- choose --</option>
+                    <option th:each="o : ${c.options}" th:value="${o.section}" th:text="${o.label}"
+                            th:selected="${o.section == c.selected}"></option>
+                </select>
+            </div>
+        </div>
+
                 <input type="hidden" name="strid" th:value="${selectedStrid}">
 
                 <h4 class="additional-section-title mt-3">Eligible Backlog Courses</h4>

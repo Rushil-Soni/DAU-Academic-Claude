@@ -175,6 +175,9 @@ public class StudentRegistrationController {
             additionalCourses = registrationService.getAdditionalRegisteredCourses(existingReg.getSrgid(), strid, studentId);
         }
         
+        registrationService.annotateRegularSections(student, coreCourses);
+        registrationService.annotateRegularSections(student, additionalCourses);
+
         model.addAttribute("studentbean", student);
         model.addAttribute("semesterbean", semester);
         model.addAttribute("coreCourses", coreCourses);
@@ -301,6 +304,10 @@ public class StudentRegistrationController {
             }
         }
 
+        registrationService.annotateRegularSections(student, projectInternships);
+        model.addAttribute("retakeChoices", registrationService.buildRetakeChoices(student,
+                backlogCourses, gradeImprovementCourses, projectInternships, auditCourses));
+
         model.addAttribute("studentbean", student);
         model.addAttribute("semesterbean", semester);
         model.addAttribute("selectedStrid", strid);
@@ -327,6 +334,12 @@ public class StudentRegistrationController {
         Long userId = user.getUID();
 
         List<CourseRegistrationDTO> additionalCourses = parseCoursesFromRequest(allParams);
+        // section drop-downs of the retake box: secpref_<tcrid>=<section>
+        for (CourseRegistrationDTO dto : additionalCourses) {
+            if (dto.getScrtcrid() != null && allParams.get("secpref_" + dto.getScrtcrid()) != null) {
+                dto.setSection(allParams.get("secpref_" + dto.getScrtcrid()));
+            }
+        }
         List<CourseRegistrationDTO> missingTermCourse = additionalCourses.stream()
             .filter(dto -> !Boolean.TRUE.equals(dto.getIsDrop()))
             .filter(dto -> dto.getScrid() == null || dto.getScrtcrid() == null)
@@ -336,7 +349,12 @@ public class StudentRegistrationController {
                 "One or more selected courses are missing term-course mapping. Please reselect and submit again.");
             return "redirect:/student/registration/additional?strid=" + strid;
         }
-        registrationService.saveAdditionalCourses(studentId, strid, additionalCourses, userId);
+        try {
+            registrationService.saveAdditionalCourses(studentId, strid, additionalCourses, userId);
+        } catch (IllegalStateException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/student/registration/additional?strid=" + strid;
+        }
 
         redirectAttributes.addFlashAttribute("success", "Additional courses updated successfully.");
         return "redirect:/student/registration/edit?strid=" + strid;
@@ -417,6 +435,9 @@ public class StudentRegistrationController {
                                 break;
                             case "remarks":
                                 course.setRemarks(value);
+                                break;
+                            case "section":
+                                course.setSection(value);
                                 break;
                             case "drop":
                                 course.setIsDrop(value.equalsIgnoreCase("on") || value.equalsIgnoreCase("true"));
