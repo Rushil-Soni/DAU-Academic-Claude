@@ -260,6 +260,28 @@ public class FacultyDashboardController {
         return "faculty_v2/course_registrations";
     }
 
+    /** CSV roster of the students the faculty member may see in this offering (own sections only). */
+    @GetMapping("/registrations/export")
+    public void exportRegistrations(@RequestParam Long tcrid, HttpSession session,
+                                    jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        LoggedUser faculty = currentFaculty(session);
+        if (faculty == null || !facultyScope.isOwner(tcrid, faculty)) {
+            response.sendError(403);
+            return;
+        }
+        Set<String> allowed = facultyScope.allowedStudentIds(tcrid);
+        response.setContentType("text/csv");
+        response.setHeader("Content-Disposition", "attachment; filename=registrations_" + tcrid + ".csv");
+        java.io.PrintWriter w = response.getWriter();
+        w.println("Institute ID,Student Name,Section,Registration Type");
+        for (Object[] r : studentRegistrationCoursesRepository.findRosterByTcrid(tcrid)) {
+            if (allowed != null && !allowed.contains(String.valueOf(r[0]))) {
+                continue;
+            }
+            w.println(r[0] + ",\"" + String.valueOf(r[1]).replace("\"", "\"\"") + "\"," + (r[2] == null ? "" : r[2]) + "," + (r[3] == null ? "" : r[3]));
+        }
+    }
+
     @GetMapping("/get-courses")
     @ResponseBody
     public List<Map<String, Object>> getCourses(@RequestParam String year,

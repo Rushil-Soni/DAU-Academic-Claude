@@ -45,6 +45,7 @@
           class="table-container"
           th:if="${registeredStudents != null and !registeredStudents.isEmpty()}"
         >
+          <a class="btn" th:if="${course != null}" th:href="@{/faculty/registrations/export(tcrid=${course.tcrid})}">Download list (CSV)</a>
           <table class="grade-table registrations-table">
             <thead>
               <tr>

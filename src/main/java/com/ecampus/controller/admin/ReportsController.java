@@ -147,7 +147,7 @@ public class ReportsController {
             Sheet sheet = workbook.createSheet("Students");
 
             Row header = sheet.createRow(0);
-            String[] headers = { "Sr. No.", "Institute ID", "First Name", "Last Name" };
+            String[] headers = { "Sr. No.", "Institute ID", "First Name", "Last Name", "Institute Section", "Program Section" };
             for (int i = 0; i < headers.length; i++) {
                 header.createCell(i).setCellValue(headers[i]);
             }
@@ -159,6 +159,8 @@ public class ReportsController {
                 row.createCell(1).setCellValue(student.getStdinstid() != null ? student.getStdinstid() : "");
                 row.createCell(2).setCellValue(student.getStdfirstname() != null ? student.getStdfirstname() : "");
                 row.createCell(3).setCellValue(student.getStdlastname() != null ? student.getStdlastname() : "");
+                row.createCell(4).setCellValue(student.getSectionInstitute() != null ? student.getSectionInstitute() : "");
+                row.createCell(5).setCellValue(student.getSectionProgram() != null ? student.getSectionProgram() : "");
             }
 
             for (int i = 0; i < headers.length; i++) {

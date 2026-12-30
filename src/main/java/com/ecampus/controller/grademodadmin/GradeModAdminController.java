@@ -27,6 +27,27 @@ public class GradeModAdminController {
     @Autowired
     private UserRepository userRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ecampus.repository.GradeModRequestsRepository gradeModRequestsRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ecampus.service.FacultyScope facultyScope;
+
+    /** Appends "(Section A, B)" - the sections the requesting faculty teaches - to the course text. */
+    private void addSections(List<GradeModAdminSummaryDTO> requests) {
+        for (GradeModAdminSummaryDTO dto : requests) {
+            gradeModRequestsRepository.findById(dto.getId()).ifPresent(r -> {
+                if (r.getGmdTcrId() == null) {
+                    return;
+                }
+                java.util.Set<String> mine = facultyScope.sectionsTaught(r.getGmdTcrId().longValue(), r.getGmdCreatedBy());
+                if (!mine.isEmpty() && !mine.contains("X")) {
+                    dto.setCourseInfo(dto.getCourseInfo() + " (Section " + String.join(", ", mine) + ")");
+                }
+            });
+        }
+    }
+
     @GetMapping("/dean/pending-approvals")
     @PreAuthorize("hasAuthority('DEAN')")
     public String viewDeanInbox(Authentication authentication, Model model) {
@@ -41,6 +62,7 @@ public class GradeModAdminController {
         }
 
         List<GradeModAdminSummaryDTO> requests = gradeModService.getRequestsForDean();
+        addSections(requests);
         model.addAttribute("requests", requests);
 
         return "grademodadmin/dean-pending-approvals";
@@ -95,6 +117,7 @@ public class GradeModAdminController {
         }
 
         List<GradeModAdminSummaryDTO> requests = gradeModService.getRequestsForRegistrar();
+        addSections(requests);
         model.addAttribute("requests", requests);
 
         return "grademodadmin/registrar-pending-approvals";

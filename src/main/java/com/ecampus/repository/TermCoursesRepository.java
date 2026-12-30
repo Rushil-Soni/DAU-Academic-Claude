@@ -36,7 +36,7 @@ public interface TermCoursesRepository extends JpaRepository<TermCourses, Long> 
    Long findMaxTermCourseid();
 
     @Query(value = """
-            SELECT a.ayrname as ayrname, t.trmname AS term, c.crscode AS crscode, c.crsname AS crsname, tc.crstype AS crstype, CONCAT(c.crscreditpoints, ' (', c.crslectures, ' + ', c.crstutorials, ' + ', c.crspracticals, ')') AS credithours FROM ec2.termcourses AS tc
+            SELECT a.ayrname as ayrname, t.trmname AS term, c.crscode AS crscode, c.crsname AS crsname, tc.crstype AS crstype, CONCAT(c.crscreditpoints, ' (', c.crslectures, ' + ', c.crstutorials, ' + ', c.crspracticals, ')') AS credithours, (SELECT string_agg(ts.section || COALESCE(' - ' || u.ufullname, ''), '; ' ORDER BY ts.section) FROM ec2.termcourses_sections ts LEFT JOIN ec2.users u ON u.uid = ts.tcrfacultyid WHERE ts.tcrid = tc.tcrid) AS sections FROM ec2.termcourses AS tc
             JOIN ec2.terms AS t
             ON tc.tcrtrmid=t.trmid
             JOIN ec2.academicyears AS a

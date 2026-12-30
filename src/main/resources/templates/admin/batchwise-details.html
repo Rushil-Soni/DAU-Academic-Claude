@@ -60,6 +60,8 @@
                             <th>Institute ID</th>
                             <th>First Name</th>
                             <th>Last Name</th>
+                            <th>Institute Sec.</th>
+                            <th>Program Sec.</th>
                             <!-- <th>Email</th> -->
                             <th>Student Info</th>
                         </tr>
@@ -70,6 +72,8 @@
                             <td th:text="${student.stdinstid}"></td>
                             <td th:text="${student.stdfirstname}"></td>
                             <td th:text="${student.stdlastname}"></td>
+                            <td th:text="${student.sectionInstitute != null ? student.sectionInstitute : '-'}"></td>
+                            <td th:text="${student.sectionProgram != null ? student.sectionProgram : '-'}"></td>
                             <!-- <td th:text="${student.stdemail}"></td> -->
                             <td class="action-cell">
                                 <!-- <a th:href="@{'/students/' + ${student.stdinstid} + '?from=batch'}"

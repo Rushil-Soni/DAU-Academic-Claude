@@ -632,6 +632,10 @@ public class GradeServiceImpl implements GradeService {
             Students student = studentsRepository.findStudent(detail.getGmdStdId());
             dto.setStudentInstituteId(student == null ? "Unknown" : student.getStdinstid());
             dto.setGmdid(request.getGmdReqId());
+            if (request.getGmdTcrId() != null) {
+                dto.setSection(studentRegistrationCoursesRepository.findSectionByTcridAndStdid(
+                        request.getGmdTcrId().longValue(), detail.getGmdStdId()));
+            }
             dto.setPresentGradeLetter(eggradm1Repository.getGrade(detail.getGmdPresentGrade()));
             dto.setNewGradeLetter(eggradm1Repository.getGrade(detail.getGmdNewGrade()));
             dto.setRemarks(detail.getGmdChangeDesc());

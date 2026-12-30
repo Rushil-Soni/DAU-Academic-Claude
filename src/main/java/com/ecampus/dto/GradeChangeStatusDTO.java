@@ -10,6 +10,7 @@ public class GradeChangeStatusDTO {
     private String statusSubmitted;
     private String statusDean;
     private String statusRegistrar;
+    private String section;
 
     public Long getGmdid() {
         return gmdid;
@@ -74,4 +75,8 @@ public class GradeChangeStatusDTO {
     public void setStatusRegistrar(String statusRegistrar) {
         this.statusRegistrar = statusRegistrar;
     }
+
+    public String getSection() { return section; }
+
+    public void setSection(String section) { this.section = section; }
 }

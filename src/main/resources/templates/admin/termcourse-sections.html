@@ -64,6 +64,7 @@
         </table>
         <button type="submit" class="btn btn-success">Save sections</button>
         <a class="btn btn-outline-secondary" th:href="@{/admin/term-courses/edit(termId=${termId})}">Back to term courses</a>
+        <a class="btn btn-outline-primary" th:href="@{/admin/term-courses/sections/roster(tcrid=${tc.tcrid})}">Download roster (Excel)</a>
     </form>
 </div>
 <div th:replace="fragments/footer :: footer"></div>

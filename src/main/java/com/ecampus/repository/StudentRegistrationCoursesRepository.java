@@ -67,6 +67,19 @@ public interface StudentRegistrationCoursesRepository extends JpaRepository<Stud
         """, nativeQuery = true)
     List<Object[]> findRegisteredStudentsByTcrid(@Param("tcrid") Long tcrid);
 
+    /** Roster of an offering: {stdinstid, name, section, srctype, srcstatus}, ordered by section then id. */
+    @Query(value = "SELECT s.stdinstid, TRIM(CONCAT(COALESCE(s.stdfirstname,''), ' ', COALESCE(s.stdmiddlename,''), ' ', COALESCE(s.stdlastname,''))), " +
+            "src.section, src.srctype, src.srcstatus FROM ec2.studentregistrationcourses src " +
+            "JOIN ec2.studentregistrations sr ON sr.srgid = src.srcsrgid JOIN ec2.students s ON s.stdid = sr.srgstdid " +
+            "WHERE src.srctcrid = :tcrid AND src.srcrowstate > 0 AND src.srcstatus = 'ACTIVE' AND sr.srgrowstate > 0 AND s.stdrowstate > 0 " +
+            "ORDER BY src.section NULLS LAST, s.stdinstid", nativeQuery = true)
+    List<Object[]> findRosterByTcrid(@Param("tcrid") Long tcrid);
+
+    /** Section a student sits in for an offering (null = none/legacy). */
+    @Query(value = "SELECT src.section FROM ec2.studentregistrationcourses src JOIN ec2.studentregistrations sr ON src.srcsrgid = sr.srgid " +
+            "WHERE src.srctcrid = :tcrid AND sr.srgstdid = :stdid AND src.srcrowstate > 0 ORDER BY src.srcid DESC LIMIT 1", nativeQuery = true)
+    String findSectionByTcridAndStdid(@Param("tcrid") Long tcrid, @Param("stdid") Long stdid);
+
     /** Active registrations of an offering that sit in the given section (used before a section is removed). */
     @Query(value = "SELECT COUNT(*) FROM ec2.studentregistrationcourses src WHERE src.srctcrid = :tcrid " +
             "AND UPPER(TRIM(src.section)) = :section AND src.srcrowstate > 0", nativeQuery = true)

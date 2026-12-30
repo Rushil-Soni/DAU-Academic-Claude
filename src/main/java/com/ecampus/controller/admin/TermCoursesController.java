@@ -51,7 +51,8 @@ public class TermCoursesController {
                         (String) r[2],
                         (String) r[3],
                         (String) r[4],
-                        (String) r[5]
+                        (String) r[5],
+                        r.length > 6 ? (String) r[6] : null
                 )).toList();
 
         Map<String, Map<String, List<TermCoursesViewDTO>>> coursesByAcademicYearThenTerm =
@@ -455,6 +456,40 @@ public class TermCoursesController {
             ra.addFlashAttribute("warnings", warnings);
         }
         return back;
+    }
+
+    // ROSTER EXPORT: registered students of one offering with their section (admin: all sections)
+    @GetMapping("/sections/roster")
+    public void exportRoster(@RequestParam("tcrid") Long tcrid, jakarta.servlet.http.HttpServletResponse response)
+            throws java.io.IOException {
+        TermCourses tc = termCourseRepository.findByTcrid(tcrid);
+        if (tc == null || tc.getCourse() == null) {
+            response.sendRedirect("/admin/term-courses");
+            return;
+        }
+        List<Object[]> rows = registrationCoursesRepository.findRosterByTcrid(tcrid);
+        String code = tc.getCourse().getCrscode() == null ? "course" : tc.getCourse().getCrscode().replaceAll("[^a-zA-Z0-9_-]", "_");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=roster_" + code + "_" + tcrid + ".xlsx");
+        try (org.apache.poi.ss.usermodel.Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            org.apache.poi.ss.usermodel.Sheet sh = wb.createSheet("Roster");
+            String[] heads = {"Sr. No.", "Institute ID", "Student Name", "Section", "Registration Type", "Status"};
+            org.apache.poi.ss.usermodel.Row h = sh.createRow(0);
+            for (int i = 0; i < heads.length; i++) h.createCell(i).setCellValue(heads[i]);
+            int n = 1;
+            for (Object[] r : rows) {
+                org.apache.poi.ss.usermodel.Row row = sh.createRow(n);
+                row.createCell(0).setCellValue(n);
+                row.createCell(1).setCellValue(r[0] == null ? "" : r[0].toString());
+                row.createCell(2).setCellValue(r[1] == null ? "" : r[1].toString());
+                row.createCell(3).setCellValue(r[2] == null ? "-" : r[2].toString());
+                row.createCell(4).setCellValue(r[3] == null ? "" : r[3].toString());
+                row.createCell(5).setCellValue(r[4] == null ? "" : r[4].toString());
+                n++;
+            }
+            for (int i = 0; i < heads.length; i++) sh.autoSizeColumn(i);
+            wb.write(response.getOutputStream());
+        }
     }
 
     // ADD ELECTIVE

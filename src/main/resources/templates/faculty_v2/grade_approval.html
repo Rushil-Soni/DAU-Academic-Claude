@@ -72,6 +72,7 @@
           <thead>
             <tr>
               <th>Student ID</th>
+              <th>Section</th>
               <th>Current Grade</th>
               <th>Modified Grade</th>
               <th>Faculty Remarks</th>
@@ -85,6 +86,7 @@
           <tbody>
             <tr th:each="g : ${statuses}">
               <td th:text="${g.studentInstituteId}"></td>
+              <td th:text="${g.section != null ? g.section : '-'}"></td>
 
               <td th:text="${g.presentGradeLetter}"></td>
 
