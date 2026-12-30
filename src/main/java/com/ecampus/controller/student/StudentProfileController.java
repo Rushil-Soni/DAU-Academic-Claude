@@ -164,6 +164,12 @@ public class StudentProfileController {
 
         model.addAttribute("studentName", studentName);
         model.addAttribute("studentInstId", student.getStdinstid());
+        String secInst = student.getSectionInstitute();
+        String secProg = student.getSectionProgram();
+        if ((secInst != null && !secInst.isBlank()) || (secProg != null && !secProg.isBlank())) {
+            model.addAttribute("sectionText", "Institute " + (secInst == null || secInst.isBlank() ? "-" : secInst)
+                    + " | Program " + (secProg == null || secProg.isBlank() ? "-" : secProg));
+        }
         model.addAttribute("programmeName", program != null ? program.getPrgname() : "Programme");
         model.addAttribute("batchName", batch != null ? batch.getBchname() : "");
         model.addAttribute("studentPhotoPath", studentPhotoPath);

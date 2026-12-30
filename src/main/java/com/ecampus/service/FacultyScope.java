@@ -4,6 +4,7 @@ import com.ecampus.model.TermCourseSections;
 import com.ecampus.model.TermCourses;
 import com.ecampus.repository.TermCourseSectionsRepository;
 import com.ecampus.repository.TermCoursesRepository;
+import com.ecampus.repository.UserRepository;
 import com.ecampus.session.SessionConstants;
 import com.ecampus.util.LoggedUser;
 import jakarta.persistence.EntityManager;
@@ -44,6 +45,9 @@ public class FacultyScope {
 
     @Autowired
     private TermCoursesRepository termCoursesRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -126,5 +130,36 @@ public class FacultyScope {
             out.add(String.valueOf(o));
         }
         return out;
+    }
+
+    /**
+     * Faculty text for a sectioned offering, or null when the offering has no section rows (legacy).
+     * A section teacher sees "Dr X (Section A, B)"; anyone else sees every section's teacher.
+     */
+    public String sectionedFacultyDisplay(Long tcrid) {
+        if (!sectionsEnabled || tcrid == null) {
+            return null;
+        }
+        List<TermCourseSections> rows = sectionsRepository.findByTcridOrderBySection(tcrid);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        LoggedUser user = currentUser();
+        if (user != null && user.getUID() != null) {
+            Set<String> mine = sectionsTaught(tcrid, user.getUID());
+            if (!mine.isEmpty()) {
+                String name = userRepository.findById(user.getUID()).map(u -> u.getUfullname()).orElse("");
+                return mine.contains(TermCourseSections.NO_SECTION) ? name : name + " (Section " + String.join(", ", mine) + ")";
+            }
+        }
+        return rows.stream()
+                .map(r -> {
+                    String n = r.getTcrfacultyid() == null ? null
+                            : userRepository.findById(r.getTcrfacultyid()).map(u -> u.getUfullname()).orElse(null);
+                    String label = TermCourseSections.NO_SECTION.equals(r.getSection()) ? "" : " (" + r.getSection() + ")";
+                    return n == null ? null : n + label;
+                })
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.joining(", "));
     }
 }

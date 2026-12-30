@@ -74,6 +74,7 @@ public class GradeController {
         model.addAttribute("CourseName", gradeService.getCourseName(crsid));
         model.addAttribute("CourseCode", course == null ? "" : course.getCrscode());
         model.addAttribute("TermName", gradeService.getTermName(trmid));
+        model.addAttribute("SectionInfo", facultyScope.sectionedFacultyDisplay(tcrid));
         return "faculty_v2/view_grade";
     }
 
@@ -521,6 +522,12 @@ public class GradeController {
      * @return the faculty member's full name, or {@code "Not Assigned"} if unavailable
      */
     private String resolveFacultyName(TermCourses tc) {
+        if (tc != null) {
+            String sectioned = facultyScope.sectionedFacultyDisplay(tc.getTcrid());
+            if (sectioned != null && !sectioned.isBlank()) {
+                return sectioned;
+            }
+        }
         if (tc != null && tc.getUser() != null && tc.getUser().getUfullname() != null
                 && !tc.getUser().getUfullname().isBlank()) {
             return tc.getUser().getUfullname();

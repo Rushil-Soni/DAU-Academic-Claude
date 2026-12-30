@@ -93,6 +93,7 @@
             <span th:text="${CourseCode}"></span>
             -
             <span th:text="${CourseName}"></span>
+            <span th:if="${SectionInfo != null}" style="font-size: 0.7em" th:text="'— ' + ${SectionInfo}"></span>
           </h3>
         </div>
 
