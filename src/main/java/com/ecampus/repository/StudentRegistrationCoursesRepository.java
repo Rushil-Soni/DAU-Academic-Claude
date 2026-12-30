@@ -66,6 +66,11 @@ public interface StudentRegistrationCoursesRepository extends JpaRepository<Stud
         """, nativeQuery = true)
     List<Object[]> findRegisteredStudentsByTcrid(@Param("tcrid") Long tcrid);
 
+    /** Active registrations of an offering that sit in the given section (used before a section is removed). */
+    @Query(value = "SELECT COUNT(*) FROM ec2.studentregistrationcourses src WHERE src.srctcrid = :tcrid " +
+            "AND UPPER(TRIM(src.section)) = :section AND src.srcrowstate > 0", nativeQuery = true)
+    long countActiveByTcridAndSection(@Param("tcrid") Long tcrid, @Param("section") String section);
+
     @Query(value = "SELECT SUM(g.obt_credits) AS TOTOBTCREDITS, SUM(tcc.tcccreditpoints) AS TOTCRSCREDITS " +
                 "FROM ec2.studentregistrationcourses src " +
                 "JOIN ec2.egcrstt1 g ON src.srctcrid = g.tcrid " +

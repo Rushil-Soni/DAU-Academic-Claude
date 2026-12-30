@@ -118,6 +118,7 @@
                         <th style="background-color: #003366; color: white;">Total Marks</th>
                         <th style="background-color: #003366; color: white;">Faculty</th>
                         <th style="background-color: #003366; color: white;">Slot</th>
+                        <th style="background-color: #003366; color: white;">Sections</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -139,9 +140,14 @@
                         <td>
                             <input type="number" name="tcrslot" th:value="${tc.tcrslot}" class="form-control form-control-sm" style="width:80px;" />
                         </td>
+                        <td>
+                            <span th:if="${sectionSummaries[tc.tcrid] != null}" class="small d-block" th:text="${sectionSummaries[tc.tcrid]}"></span>
+                            <a class="btn btn-sm btn-outline-primary"
+                               th:href="@{/admin/term-courses/sections(tcrid=${tc.tcrid})}">Sections</a>
+                        </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(coreAndIP)}">
-                        <td colspan="6" class="text-center text-muted">No core/internship/project courses found</td>
+                        <td colspan="7" class="text-center text-muted">No core/internship/project courses found</td>
                     </tr>
                 </tbody>
             </table>
