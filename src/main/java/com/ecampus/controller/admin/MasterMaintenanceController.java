@@ -36,6 +36,7 @@ import com.ecampus.repository.SchemeDetailsRepository;
 import com.ecampus.repository.SchemeRepository;
 import com.ecampus.repository.UserRepository;
 import com.ecampus.service.MasterMaintenanceService;
+import com.ecampus.service.StudentSectionService;
 
 @Controller
 @RequestMapping("/admin/master-maintenance")
@@ -43,6 +44,9 @@ public class MasterMaintenanceController {
 
     @Autowired
     private MasterMaintenanceService masterMaintenanceService;
+
+    @Autowired
+    private StudentSectionService studentSectionService;
 
     @Autowired
     private ProgramsRepository programsRepository;
@@ -159,7 +163,65 @@ public class MasterMaintenanceController {
         List<Students> students = masterMaintenanceService.getStudentsInBatch(id);
         model.addAttribute("batch", batch);
         model.addAttribute("students", students);
+        model.addAttribute("instSummary", studentSectionService.summary(id, StudentSectionService.Kind.INSTITUTE));
+        model.addAttribute("progSummary", studentSectionService.summary(id, StudentSectionService.Kind.PROGRAM));
         return "admin/mm_batch_detail";
+    }
+
+    // ---- Student sections (section_institute / section_program) ----
+
+    @PostMapping("/batches/{id}/sections/assign")
+    public String assignSections(@PathVariable("id") Long id,
+                                 @RequestParam(value = "stdid", required = false) List<Long> stdids,
+                                 @RequestParam(value = "inst", required = false) List<String> inst,
+                                 @RequestParam(value = "prog", required = false) List<String> prog,
+                                 @RequestParam(value = "confirmChange", defaultValue = "false") boolean confirmChange,
+                                 RedirectAttributes ra) {
+        try {
+            StudentSectionService.Result r = studentSectionService.assign(id, stdids,
+                    inst == null ? List.of() : inst, prog == null ? List.of() : prog, confirmChange);
+            flashSectionResult(ra, r);
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/csv")
+    public String importSectionsCsv(@PathVariable("id") Long id,
+                                    @RequestParam("file") MultipartFile file,
+                                    @RequestParam(value = "overwrite", defaultValue = "false") boolean overwrite,
+                                    RedirectAttributes ra) {
+        try {
+            flashSectionResult(ra, studentSectionService.importCsv(id, file, overwrite));
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", "Section CSV failed: " + ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    @PostMapping("/batches/{id}/sections/autosplit")
+    public String autoSplitSections(@PathVariable("id") Long id,
+                                    @RequestParam("kind") String kind,
+                                    @RequestParam("letters") String letters,
+                                    @RequestParam(value = "mode", defaultValue = "blocks") String mode,
+                                    RedirectAttributes ra) {
+        try {
+            StudentSectionService.Result r = studentSectionService.autoSplit(id,
+                    StudentSectionService.Kind.valueOf(kind.toUpperCase()),
+                    java.util.Arrays.asList(letters.split("[,\\s]+")), "blocks".equals(mode));
+            flashSectionResult(ra, r);
+        } catch (Exception ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/master-maintenance/batches/" + id;
+    }
+
+    private void flashSectionResult(RedirectAttributes ra, StudentSectionService.Result r) {
+        ra.addFlashAttribute("success", "Sections: " + r.summary());
+        if (!r.errors.isEmpty()) {
+            ra.addFlashAttribute("sectionErrors", r.errors);
+        }
     }
 
     @GetMapping("/batches/{id}/edit")

@@ -75,6 +75,11 @@
             <span th:text="${error}"></span>
         </div>
 
+        <div th:if="${sectionErrors != null}" class="alert-danger" style="padding: 12px 16px; background-color: #fef3c7; color: #92400e; border-radius: var(--radius-sm); margin-bottom: 20px;">
+            <strong>Problems:</strong>
+            <ul style="margin: 6px 0 0 18px;"><li th:each="e : ${sectionErrors}" th:text="${e}"></li></ul>
+        </div>
+
         <!-- Batch Summary Banner -->
         <div class="batch-summary-card">
             <div class="summary-grid">
@@ -97,6 +102,39 @@
             </div>
         </div>
 
+        <div class="batch-summary-card" style="border-left-color: #6366f1;">
+            <h4 style="margin: 0 0 8px;">Sections</h4>
+            <p style="font-size: 13px; color: var(--text-muted); margin: 0 0 10px;">
+                Institute courses use the <em>institute</em> letter; the programme's own courses use the <em>program</em> letter.
+                Letters are 1-2 characters A-Z. <strong>X</strong> is reserved and cannot be assigned.
+            </p>
+            <div style="display: flex; gap: 40px; flex-wrap: wrap; font-size: 14px;">
+                <div>Institute:
+                    <span th:each="e : ${instSummary}" style="margin-right: 10px;"><strong th:text="${e.key}"></strong>=<span th:text="${e.value}"></span></span>
+                </div>
+                <div>Program:
+                    <span th:each="e : ${progSummary}" style="margin-right: 10px;"><strong th:text="${e.key}"></strong>=<span th:text="${e.value}"></span></span>
+                </div>
+                <div style="color: var(--text-muted);">( - = not assigned )</div>
+            </div>
+            <div style="display: flex; gap: 30px; flex-wrap: wrap; margin-top: 14px;">
+                <form method="post" th:action="@{/admin/master-maintenance/batches/{id}/sections/autosplit(id=${batch.bchid})}">
+                    <strong>Auto-split unassigned students</strong><br>
+                    <select name="kind"><option value="institute">Institute</option><option value="program">Program</option></select>
+                    letters <input type="text" name="letters" placeholder="A,B,C" size="8" required>
+                    <select name="mode"><option value="blocks">Blocks (by ID)</option><option value="roundrobin">Round-robin</option></select>
+                    <button type="submit" class="btn" onclick="return confirm('Assign letters to all students that have none yet?');">Split</button>
+                </form>
+                <form method="post" enctype="multipart/form-data" th:action="@{/admin/master-maintenance/batches/{id}/sections/csv(id=${batch.bchid})}">
+                    <strong>CSV</strong> (<code>stdinstid,section_institute,section_program</code>; blank = unchanged, <code>-</code> = clear)<br>
+                    <input type="file" name="file" accept=".csv" required>
+                    <label><input type="checkbox" name="overwrite" value="true"> overwrite existing</label>
+                    <button type="submit" class="btn">Upload</button>
+                </form>
+            </div>
+        </div>
+
+        <form method="post" th:action="@{/admin/master-maintenance/batches/{id}/sections/assign(id=${batch.bchid})}">
         <div class="table-container">
             <div class="top-actions" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <div>
@@ -116,12 +154,14 @@
                             <th style="width: 26%;">Email</th>
                             <th style="width: 8%; text-align: center;">Gender</th>
                             <th style="width: 12%;">DOB</th>
-                            <th style="width: 10%; text-align: center;">Status</th>
+                            <th style="width: 8%; text-align: center;">Status</th>
+                            <th style="width: 7%; text-align: center;">Institute sec.</th>
+                            <th style="width: 7%; text-align: center;">Program sec.</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr th:if="${#lists.isEmpty(students)}">
-                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">
                                 No students found in this batch yet. Click "Import Students (CSV)" above to add students.
                             </td>
                         </tr>
@@ -135,11 +175,23 @@
                                 <span th:if="${s.stdstatus == 'A' or s.stdstatus == null}" style="color: #059669; font-weight: 600;">Active</span>
                                 <span th:if="${s.stdstatus != 'A' and s.stdstatus != null}" style="color: #dc2626; font-weight: 600;" th:text="${s.stdstatus}"></span>
                             </td>
+                            <td style="text-align: center;">
+                                <input type="hidden" name="stdid" th:value="${s.stdid}">
+                                <input type="text" name="inst" th:value="${s.sectionInstitute}" maxlength="2" size="2" style="text-transform: uppercase; text-align: center;">
+                            </td>
+                            <td style="text-align: center;">
+                                <input type="text" name="prog" th:value="${s.sectionProgram}" maxlength="2" size="2" style="text-transform: uppercase; text-align: center;">
+                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <div style="margin-top: 14px;">
+                <label><input type="checkbox" name="confirmChange" value="true"> I confirm changing letters that are already set</label>
+                <button type="submit" class="btn" style="margin-left: 12px;">Save sections</button>
+            </div>
         </div>
+        </form>
     </div>
 
     <!-- Client-side real-time filter script -->
