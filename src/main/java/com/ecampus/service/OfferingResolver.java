@@ -39,6 +39,13 @@ public class OfferingResolver {
     @Value("${sections.enabled:false}")
     private boolean sectionsEnabled;
 
+    @jakarta.annotation.PostConstruct
+    void logSwitch() {
+        org.slf4j.LoggerFactory.getLogger(OfferingResolver.class).info(
+                "Sections feature is {} (sections.enabled={}). Section labels and routing need it set to true in application.properties.",
+                sectionsEnabled ? "ENABLED" : "DISABLED", sectionsEnabled);
+    }
+
     public boolean isSectionsEnabled() {
         return sectionsEnabled;
     }

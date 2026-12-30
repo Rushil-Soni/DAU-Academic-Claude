@@ -49,7 +49,7 @@
             </a>
             <ul class="dropdown-menu">
                 <li>
-                    <a class="dropdown-item" th:href="@{/student/add-drop}">
+                    <a class="dropdown-item" th:href="@{/student/addDrop}">
                         Add-Drop Course
                     </a>
                 </li>
@@ -165,6 +165,11 @@
                         Term Courses
                     </a>
                 </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/courses/term}">
+                        Courses by Term (Sections)
+                    </a>
+                </li>
 
                 <!-- <li class="dropend nested-dropdown">
                     <a href="@{/admin/terms/add}" class="dropdown-toggle dropdown-item">
@@ -228,6 +233,17 @@
                 <li>
                     <a class="dropdown-item" th:href="@{/admin/droponlyopen}">
                         Open Drop Only
+                    </a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/electiveRegistrationSave}">
+                        Upload Elective Result
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item" th:href="@{/admin/addDropSave}">
+                        Upload Add/Drop Result
                     </a>
                 </li>
             </ul>
